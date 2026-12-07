@@ -224,13 +224,14 @@ defmodule SetmyInfo.Elixir.MixProject do
             # what is set here, so the blast radius stays inside the alias.
             #
             # `package` builds every app's tarball, so packaging of the demo apps stays
-            # tested. `package.publish` publishes only the real libraries: the demo apps
+            # tested. `package.publish` publishes only the real libraries (commons,
+            # executor, formatter): the demo apps
             # exist to exercise the build and must not end up on hex.pm, where a published
             # package cannot be deleted, only retired.
             package: [&hex_build/1, "cmd mix hex.build"],
             "package.publish": [
                 &hex_build/1,
-                "do --app commons --app formatter cmd mix hex.publish package --yes"
+                "do --app commons --app executor --app formatter cmd mix hex.publish package --yes"
             ],
             quality: [
                 "format --check-formatted",
@@ -340,8 +341,9 @@ defmodule SetmyInfo.Elixir.MixProject do
     #     MIX_ENV=live mix release demo_module_a
     #     _build/live/rel/demo_module_a/bin/demo_module_a start
     #
-    # `commons` has no release of its own on purpose - it is a library, consumed
-    # as the Hex package `setmy_info_commons`, not run.
+    # `commons` and `executor` have no release of their own on purpose - they are
+    # libraries, consumed as the Hex packages `setmy_info_commons` and
+    # `setmy_info_executor`, not run.
     # This list also exists, necessarily inline, in config/config.exs (ports),
     # config/test.exs (serve: false) and config/runtime.exs (serve per release);
     # config files cannot read module attributes, so adding an app means all four.
@@ -349,7 +351,7 @@ defmodule SetmyInfo.Elixir.MixProject do
 
     # Everything that ships and therefore gets an SBOM and security reports:
     # the deployable apps plus the published libraries.
-    @report_apps @deployable_apps ++ [:commons, :formatter]
+    @report_apps @deployable_apps ++ [:commons, :executor, :formatter]
 
     defp releases do
         Map.new(@deployable_apps, fn app ->

@@ -153,17 +153,42 @@ runs `mix clean` on every build, so every Jenkins build is a cold start, and thi
 **Fix:** a larger budget (for example 60 s), made configurable (for example `SMI_PORT_WAIT_SECONDS`). When it does time
 out, print the tail of `_build/test/rel/<app>/tmp/log/erlang.log.*`.
 
-### M7. Fixed test ports versus parallel builds on one Jenkins agent
+### M7. Fixed test ports and node names collide with anything else on the build machine
 
-The integration and e2e tiers start release daemons on the fixed ports 48101/48111/48121/48131.
-`disableConcurrentBuilds` is **per branch job**: `develop` and a `feature/*` branch, or two features, can build at the
-same time on the same agent. The second build's `server.start` first runs `bin/<app> stop`, which stops the release in
-*its own* workspace and not the other one. Then its daemons get `:eaddrinuse`, or worse, its tests talk to the other
-workspace's daemons and pass against the wrong code. `assert_running/1` catches only part of that.
+The integration and e2e tiers start release daemons on the fixed ports 48101/48111/48121/48131, and each daemon is a
+distributed Erlang node with a fixed short name (`-sname demo_module_a`, and so on). Daemons run detached
+(`run_erl`), so they outlive the build that started them. Anything else on the agent that holds one of those ports or
+names breaks the tiers:
 
-**Fix (Jenkins side, cheapest):** wrap the Build stage in `lock(resource: 'setmy-info-elixir-test-ports')` (Lockable
-Resources plugin), or run this job on an agent label with one executor. Code side: ports from an environment variable
-with an offset per executor.
+* the installed software: the RPM's `setmy-info-elixir@<app>.service` uses the same ports as the test daemons
+  (`config/config.exs`), so an agent that is also a deploy target, or has the RPM installed, can never run the tiers;
+* a daemon orphaned by another build of this repo on the same agent (another branch's workspace), for example after
+  the build was killed or its workspace wiped. Nothing can stop it with `bin/<app> stop` once its workspace is gone;
+* two branch builds at the same time on one agent: `disableConcurrentBuilds` is per branch job;
+* an unrelated service on one of the ports.
+
+**Seen on 2026-12-07:** the Jenkins job `feature/T-00004-like-sb` (agent `linux-0`) failed at `mix test.integration`
+after 13 s with `port 48101 of demo_module_a is still in use after stop - something else on it?`. The workspace had
+no releases yet ("no release at ..., skipping" for all four apps), so the port was held by something outside this
+workspace. Not identified yet. Check on the agent:
+
+```sh
+ss -ltnp 'sport = :48101'                  # which process listens (as root, to see other users')
+ps -eo pid,user,lstart,args | grep '[d]emo_module'
+epmd -names                                # registered Erlang node names
+systemctl status 'setmy-info-elixir@*'     # the installed software
+```
+
+**Fix options:**
+
+* Immediate: stop whatever holds the port (an orphaned daemon), or keep the RPM services off the build agent.
+* `server.start` diagnostics: when the port is still taken, print who holds it (`ss -ltnp`) instead of only "something
+  else on it?".
+* Code side, complete: test ports separate from the service ports (a different range for `MIX_ENV=test`, or base
+  plus an offset from `SMI_TEST_PORT_OFFSET`, which Jenkins can derive from `EXECUTOR_NUMBER`), and a per-workspace
+  node name through `RELEASE_NODE` for `server.start` and `server.stop`.
+* Jenkins side, for parallel branch builds: `lock(resource: 'setmy-info-elixir-test-ports')` (Lockable Resources)
+  around the integration and e2e steps.
 
 ## 3. Code review — Good to have
 

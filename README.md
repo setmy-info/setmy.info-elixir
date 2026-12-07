@@ -20,6 +20,8 @@ no workspace-linking problem to solve the way npm/`pip` had to.
 - `commons` (Hex `setmy_info_commons`) — **not a demo app**: the real, reusable library of this repo, Spring Boot style
   layered application configuration. The Elixir row of `clj-commons` and `python-commons` (see "Application
   configuration" below). A library: no supervision tree, no port.
+- `executor` (Hex `setmy_info_executor`) — **not a demo app**: runs external commands. The Elixir row of `java-exec`
+  (see "Running external commands" below). A library with no dependencies beyond the standard library.
 - `demo_module_a` (Hex `setmy_info_demo_module_a`) — base app, no local deps
 - `demo_module_b` (Hex `setmy_info_demo_module_b`) — the typed worked example: full `@spec` coverage
 - `demo_module_c` (Hex `setmy_info_demo_module_c`) — depends on `a` and `b`; typed and untyped code side by side
@@ -36,9 +38,19 @@ runs with `--no-start` anyway, and the HTTP requests go to the release daemons b
 
 ```sh
 # Getting started
+mix clean
 mix deps.get
 mix compile
-mix test              # unit tier
+#mix compile --warnings-as-errors
+mix test.compile
+mix test.unit
+mix test.integration
+mix format --check-formatted
+mix quality
+mix reports
+#mix test              # unit tier
+mix test.e2e
+mix package
 mix format            # reformat in place - run before every commit
 iex -S mix            # all four endpoints up; http://127.0.0.1:48101/
 
@@ -133,6 +145,39 @@ Files merge **deeply**. The `smi:` / `SMI_` / `--smi-` prefixes are the index's 
   `SMI_*` control variables, so the index's documented "environment, then CLI" rows were never actually reached there.
   Only *existing* leaf paths under the `smi` root are overridable, and an override is coerced to the type of the value
   it replaces; see the module's own docs for why inventing keys and allowing every root key are both off by default.
+
+## Running external commands (`executor` / Hex `setmy_info_executor`)
+
+The Elixir row of `java-exec` (`info.setmy.exec.Executor`). One call with keyword options instead of a mutable builder,
+`{:ok, result}` / `{:error, error}` instead of exceptions, a `Task` instead of `nonBlocking()` + `waitFor()`:
+
+```elixir
+alias SetmyInfo.Executor
+
+{:ok, result} = Executor.run("git", ["status", "--short"], cd: "/srv/repo", timeout: 10_000)
+result.output                                          # what the program printed
+
+Executor.run!("make", ["rpms"], timeout: :infinity)    # raises Executor.ExecutionError on failure
+
+task = Executor.async("./long-job.sh", [], cd: "/opt/job")
+{:ok, result} = Executor.await(task)
+
+Executor.run("./check.sh", [], success_exit_codes: [0, 1])   # java-exec's setProgramSuccessReturnValue
+Executor.run("ping", ["-c", "3", "localhost"], into: IO.stream())   # stream the output as it comes
+```
+
+A failure is an `%ExecutionError{reason: ...}` with `:no_command`, `:enoent`, `:eacces`, `:invalid_cd`, `:timeout` or
+`:exit_status`, plus the `exit_status` and `output` whenever the program ran. Differences from java-exec, all
+deliberate:
+
+- **No shell and no re-parsing.** Java joined the parameters with spaces and parsed them again, so an argument with a
+  space became two. Here `args` reach the program exactly as given. For a pipeline, ask for a shell:
+  `run("sh", ["-c", "ls | wc -l"])`.
+- **A timeout kills the whole process group** (`SIGTERM`, then `SIGKILL` after `kill_timeout:`), so the children of a
+  script die with it instead of keeping its output pipe open. Exit status 143, as in java-exec's watchdog test.
+- **The output is kept** (`result.output`, or any `Collectable` via `into:`). java-exec discarded it.
+
+The module docs of `SetmyInfo.Executor` have the full option list and the java-exec mapping table.
 
 ## Tests
 
@@ -308,12 +353,12 @@ in `mix.exs` for `mix hex.audit` (Hex's own advisory database is broader, so it 
 
 ## Publishing — one package per app
 
-Every app can be packaged for Hex, but only the libraries `commons` and `formatter` are published; the demo apps
+Every app can be packaged for Hex, but only the libraries `commons`, `executor` and `formatter` are published; the demo apps
 are packaged to test the build and never published. From the umbrella root:
 
 ```sh
 mix package            # build every app's tarball - inspect them first
-mix package.publish    # publish commons and formatter to Hex (needs HEX_API_KEY)
+mix package.publish    # publish commons, executor and formatter to Hex (needs HEX_API_KEY)
 ```
 
 Both set `HEX_BUILD` for their own subprocesses only (see below) and use `mix hex.publish package` rather than bare
