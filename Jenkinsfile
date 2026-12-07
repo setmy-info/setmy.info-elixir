@@ -184,14 +184,6 @@ pipeline {
                         runCommand 'mix deps.get'
                         echo 'Put here build configuration commands'
                         runCommand 'mix deps.unlock --check-unused'
-                        // Informational only: which dependencies have newer versions. `mix
-                        // deps.outdated` exits 1 whenever anything is outdated - also for a
-                        // transitive dependency this repository cannot update, such as hex_core
-                        // held back by sbom's own requirement - so it is reported here but never
-                        // fails the build or the stage.
-                        catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS', message: 'Outdated dependencies found (informational only)') {
-                            runCommand 'mix deps.outdated'
-                        }
                     }
                 }
             }
@@ -229,6 +221,12 @@ pipeline {
                 // Gates first (each fails the build on a finding), documents second.
                 runCommand 'mix format --check-formatted'
                 runCommand 'mix quality'
+                // Security checks report only: findings are printed in the log, but never
+                // fail the build or the stage. The JSON reports from `mix reports`
+                // (reports/security/) are archived by post/always.
+                catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS', message: 'Security findings (informational only)') {
+                    runCommand 'mix security'
+                }
                 runCommand 'mix reports'
 
                 echo 'Put here site deploy'

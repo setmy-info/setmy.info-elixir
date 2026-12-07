@@ -49,6 +49,7 @@ mix test.unit
 mix test.integration
 mix format --check-formatted
 mix quality
+mix security
 mix reports
 #mix test              # unit tier
 mix test.e2e
@@ -326,7 +327,8 @@ ExUnit-shaped — see `apps/commons/test/e2e/environment_variables_test.exs` for
 ## Quality tooling
 
 ```sh
-mix quality            # everything below, in order, as one gate
+mix quality            # the code quality checks below, in order, as one gate
+mix security           # the security checks below (sobelow, audit)
 ```
 
 | Command                            | Tool                        | What it checks                                        |
@@ -337,10 +339,12 @@ mix quality            # everything below, in order, as one gate
 | `mix dialyzer`                     | Dialyxir                    | success typing, across the whole umbrella             |
 | `mix xref.cycles`                  | `mix xref`                  | module dependency cycles (none allowed)               |
 | `mix test.tiers`                   | this repo                   | every test file's `@moduletag` matches its tier directory |
-| `mix sobelow`                      | Sobelow                     | static security analysis, per app                     |
-| `mix audit`                        | mix_audit + `mix hex.audit` | dependency vulnerability advisories, retired packages |
+| `mix sobelow` (in `mix security`)  | Sobelow                     | static security analysis, per app                     |
+| `mix audit` (in `mix security`)    | mix_audit + `mix hex.audit` | dependency vulnerability advisories, retired packages |
 
-All of them are **gates** — each fails on a finding. The **documents** are produced separately:
+All of them are **gates** — each fails on a finding. Jenkins runs `mix security` **report-only**: its findings are in
+the log, but they never fail the build (mix_audit downloads its advisory database on every run, so a newly published
+advisory would otherwise turn any build red). The **documents** are produced separately:
 
 ```sh
 mix reports            # everything below, in one go
@@ -453,7 +457,7 @@ happens either in a declarative directive or in the build itself:
 
 The Build stage runs, each on its own `mix` line so the log names what failed: `mix clean`, `mix compile
 --warnings-as-errors`, `mix test.compile`, `mix test.unit`, `mix test.integration`, `mix format --check-formatted`,
-`mix quality`, `mix reports`, `mix test.e2e`, `mix package`. The integration and e2e tiers bracket themselves with
+`mix quality`, `mix security` (report-only), `mix reports`, `mix test.e2e`, `mix package`. The integration and e2e tiers bracket themselves with
 their own pre and post phases (`lifecycle.exs`), so CI does not invoke those separately.
 
 Formatting is never *done* here. `mix format` rewrites files, and reformatting on the build server would leave changes

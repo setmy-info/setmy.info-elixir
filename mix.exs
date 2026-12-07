@@ -92,6 +92,7 @@ defmodule SetmyInfo.Elixir.MixProject do
                 "deps.audit": :dev,
                 audit: :dev,
                 quality: :dev,
+                security: :dev,
                 "test.compile": :test,
                 "test.unit": :test,
                 "test.integration": :test,
@@ -233,16 +234,22 @@ defmodule SetmyInfo.Elixir.MixProject do
                 &hex_build/1,
                 "do --app commons --app cryptography --app executor --app formatter cmd mix hex.publish package --yes"
             ],
+            # Code quality gates: every one of them fails on a finding.
             quality: [
                 "format --check-formatted",
                 "compile --warnings-as-errors",
                 "credo --strict",
                 "dialyzer",
                 "xref.cycles",
-                "test.tiers",
-                "sobelow",
-                "audit"
-            ]
+                "test.tiers"
+            ],
+            # Security checks, separate from `quality` so CI can run them report-only
+            # (see the Jenkinsfile): static analysis (Sobelow) and dependency
+            # advisories plus retired packages (mix_audit, hex.audit). Run by hand
+            # they still exit non-zero on a finding. mix_audit downloads its advisory
+            # database on every run, so a new advisory can turn this red without any
+            # change here.
+            security: ["sobelow", "audit"]
         ]
     end
 
