@@ -19,7 +19,9 @@ Vendor:         Hear And See Systems OÜ
 URL:            https://setmy.info
 Source0:        %{srcname}-%{version}.tar.gz
 
-BuildArch:      noarch
+# Not noarch: the package carries a native NIF (argon2_elixir's argon2_nif.so,
+# via the cryptography app), compiled on the build machine. So it is built for, and
+# installs only on, the build machine's architecture.
 AutoReqProv:    no
 Conflicts:      setmy-info-elixir-test
 

@@ -521,7 +521,7 @@ build's `sys.config` (`config.exs` + `live.exs`, written by `rpm/Makefile`). A s
   `src/main/sh/bin/smi-demo-module-a` naming it, listed in `%install` and `%files` of both specs.
 
 ```sh
-make                 # mix compile + rpmbuild of both specs, output in ~/rpmbuild/RPMS/noarch
+make                 # mix compile + rpmbuild of both specs, output in ~/rpmbuild/RPMS/<arch> (x86_64, ...)
 make deploy-test TEST_HOSTS='one.example.com two.example.com:2222'   # smi-deploy upload + handover
 make deploy-live LIVE_HOSTS='live.example.com'                         # the same to LIVE
 ```

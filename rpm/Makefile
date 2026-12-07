@@ -8,8 +8,11 @@ STAGE    := $(CURDIR)/.stage
 TARBALL  := $(TOPDIR)/SOURCES/$(SRCNAME)-$(VERSION).tar.gz
 
 SPECS    := $(sort $(wildcard *.spec))
-RPM_LIVE := $(TOPDIR)/RPMS/noarch/setmy-info-elixir-$(VERSION)-$(RELEASE).noarch.rpm
-RPM_TEST := $(TOPDIR)/RPMS/noarch/setmy-info-elixir-test-$(VERSION)-$(RELEASE).noarch.rpm
+# The build machine's architecture (x86_64, aarch64, ...): the RPMs carry a native
+# NIF (argon2_elixir), so they are arch-specific, not noarch.
+ARCH     := $(shell rpm --eval '%{_arch}')
+RPM_LIVE := $(TOPDIR)/RPMS/$(ARCH)/setmy-info-elixir-$(VERSION)-$(RELEASE).$(ARCH).rpm
+RPM_TEST := $(TOPDIR)/RPMS/$(ARCH)/setmy-info-elixir-test-$(VERSION)-$(RELEASE).$(ARCH).rpm
 
 RPMBUILD := rpmbuild --quiet -D 'smi_version $(VERSION)' -D 'smi_release $(RELEASE)'
 
