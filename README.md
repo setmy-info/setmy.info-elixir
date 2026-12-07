@@ -22,6 +22,8 @@ no workspace-linking problem to solve the way npm/`pip` had to.
   configuration" below). A library: no supervision tree, no port.
 - `executor` (Hex `setmy_info_executor`) — **not a demo app**: runs external commands. The Elixir row of `java-exec`
   (see "Running external commands" below). A library with no dependencies beyond the standard library.
+- `cryptography` (Hex `setmy_info_cryptography`) — **not a demo app**: key hierarchy helpers, secure random bytes and
+  `USER_KEK` derivation with Argon2id (see "Key hierarchy" below). Not named `crypto`: that is OTP's own application.
 - `demo_module_a` (Hex `setmy_info_demo_module_a`) — base app, no local deps
 - `demo_module_b` (Hex `setmy_info_demo_module_b`) — the typed worked example: full `@spec` coverage
 - `demo_module_c` (Hex `setmy_info_demo_module_c`) — depends on `a` and `b`; typed and untyped code side by side
@@ -178,6 +180,29 @@ deliberate:
 - **The output is kept** (`result.output`, or any `Collectable` via `into:`). java-exec discarded it.
 
 The module docs of `SetmyInfo.Executor` have the full option list and the java-exec mapping table.
+
+## Key hierarchy (`cryptography` / Hex `setmy_info_cryptography`)
+
+Envelope encryption: user data is encrypted with a random **DEK**, the DEK is stored only wrapped under a **USER_KEK**,
+and the USER_KEK is derived on demand from the user's password, a per-user **salt** and the system **pepper**:
+
+```elixir
+alias SetmyInfo.Cryptography
+
+salt = Cryptography.random_bytes(16)          # per user, stored next to the wrapped DEK
+dek = Cryptography.srand32()                  # per user, stored only wrapped
+user_kek = Cryptography.derive_user_kek(password, salt, pepper)   # 32 raw bytes, never stored
+Cryptography.derive_user_kek(password, salt, pepper, length: 64)  # another size (at least 16)
+```
+
+`derive_user_kek/4` is `Argon2id(HMAC-SHA256(pepper, NFC(password)), salt)` with RFC 9106's parameters (64 MiB, 3
+passes, 4 lanes), all passed explicitly so `config :argon2_elixir` can never change existing keys. Known-answer tests
+computed with the reference `argon2` CLI pin the derivation. Wrapping the DEK and encrypting data (AES-256-GCM with a
+random nonce and AAD binding the user and the field) are shown end to end in `test/unit/key_hierarchy_test.exs`, with
+the helpers in `test/support/envelope.exs`.
+
+`random_bytes/0,1` is the main name for secure random bytes (`:crypto.strong_rand_bytes/1`); `srand/0,1`, `srand32/0`
+and `srand64/0` delegate to it. `argon2_elixir` is a C NIF: building needs a C compiler and `make`, also on the CI agent.
 
 ## Tests
 
@@ -353,12 +378,12 @@ in `mix.exs` for `mix hex.audit` (Hex's own advisory database is broader, so it 
 
 ## Publishing — one package per app
 
-Every app can be packaged for Hex, but only the libraries `commons`, `executor` and `formatter` are published; the demo apps
+Every app can be packaged for Hex, but only the libraries `commons`, `cryptography`, `executor` and `formatter` are published; the demo apps
 are packaged to test the build and never published. From the umbrella root:
 
 ```sh
 mix package            # build every app's tarball - inspect them first
-mix package.publish    # publish commons, executor and formatter to Hex (needs HEX_API_KEY)
+mix package.publish    # publish commons, cryptography, executor and formatter to Hex (needs HEX_API_KEY)
 ```
 
 Both set `HEX_BUILD` for their own subprocesses only (see below) and use `mix hex.publish package` rather than bare

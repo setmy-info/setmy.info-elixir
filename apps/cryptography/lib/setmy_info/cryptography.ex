@@ -1,0 +1,186 @@
+defmodule SetmyInfo.Cryptography do
+    @moduledoc """
+    Building blocks for an envelope-encryption key hierarchy: secure random
+    bytes, and derivation of a user's key-encryption key (`USER_KEK`) from
+    their password, a per-user salt and the system pepper.
+
+    ## The key hierarchy
+
+        password ─┐
+        pepper ───┴─ HMAC-SHA256 ─┐
+        salt ─────────────────────┴─ Argon2id ─> USER_KEK ─ wraps ─> DEK ─ encrypts ─> data
+
+    * **DEK** (data encryption key) - random, 32 bytes, encrypts the user's
+      data (AES-256-GCM). Stored only wrapped.
+    * **USER_KEK** - derived on demand by `derive_user_kek/4`, never stored.
+      Wraps and unwraps the DEK.
+    * **salt** - random, per user, at least 16 bytes. Not secret: stored next
+      to the wrapped DEK.
+    * **pepper** - random, system-wide, at least 32 bytes. Secret: kept out of
+      the database (environment, secrets manager, HSM), so a stolen database
+      alone is not enough for an offline password guessing attack.
+
+    A password change re-wraps the DEK under the new `USER_KEK`; the data
+    itself is not re-encrypted. Wrapping and payload encryption with
+    `:crypto.crypto_one_time_aead/7` are shown end to end in this app's test
+    suite (`test/support/envelope.exs`, `test/unit/key_hierarchy_test.exs`).
+
+    ## Function names
+
+    `random_bytes/0,1` is the main name: Elixir names say what they return,
+    like `:crypto.strong_rand_bytes/1` and `Base.encode64/1`. The
+    `srand*` functions are kept as requested and delegate to it. Beware that
+    in C, Ruby, Perl and PHP `srand` means *seed* the random generator: a
+    reader expecting that may misread `srand(16)` as seeding with 16. A
+    size in the name (`srand32`) is unusual in Elixir; `random_bytes(32)`
+    states the same with an argument.
+    """
+
+    @default_random_bytes 32
+    @min_user_kek_length 16
+    @min_salt_length 16
+    @min_pepper_length 32
+
+    # Argon2id with RFC 9106's second recommended parameter set (64 MiB,
+    # 3 passes, 4 lanes). These numbers are part of every derived key: change
+    # one and every existing USER_KEK changes with it, so every wrapped DEK
+    # becomes unreadable. Store a parameter-set version next to the wrapped DEK
+    # before ever changing them, and re-wrap at the next login.
+    @default_kdf_options [length: 32, t_cost: 3, m_cost: 16, parallelism: 4, normalize: true]
+
+    @type kdf_option ::
+            {:length, pos_integer()}
+            | {:t_cost, pos_integer()}
+            | {:m_cost, pos_integer()}
+            | {:parallelism, pos_integer()}
+            | {:normalize, boolean()}
+
+    @doc """
+    Cryptographically secure random bytes, from `:crypto.strong_rand_bytes/1`
+    (the OS CSPRNG via OpenSSL). `length` defaults to 32.
+
+        iex> byte_size(SetmyInfo.Cryptography.random_bytes(16))
+        16
+    """
+    @spec random_bytes(non_neg_integer()) :: binary()
+    def random_bytes(length \\ @default_random_bytes)
+
+    def random_bytes(length) when is_integer(length) and length >= 0,
+        do: :crypto.strong_rand_bytes(length)
+
+    def random_bytes(length),
+        do: raise(ArgumentError, "length must be a non-negative integer, got: #{inspect(length)}")
+
+    @doc "Same as `random_bytes/1`. 32 bytes when called without a length."
+    @spec srand(non_neg_integer()) :: binary()
+    def srand(length \\ @default_random_bytes), do: random_bytes(length)
+
+    @doc "32 secure random bytes. Same as `random_bytes(32)`."
+    @spec srand32() :: binary()
+    def srand32, do: random_bytes(32)
+
+    @doc "64 secure random bytes. Same as `random_bytes(64)`."
+    @spec srand64() :: binary()
+    def srand64, do: random_bytes(64)
+
+    @doc """
+    Derives a user's key-encryption key from `password`, their `salt` and the
+    system `pepper`. 32 bytes by default (an AES-256 key); `length:` sets
+    another size, at least 16 bytes:
+
+        derive_user_kek(password, salt, pepper)              # 32 bytes
+        derive_user_kek(password, salt, pepper, length: 64)  # 64 bytes
+
+    The length is an input to Argon2, not a cut of a longer output: the
+    64-byte key does not start with the 32-byte key, they are unrelated
+    values. Like the cost parameters, choose it once - a different `length:`
+    derives a different key, and DEKs wrapped under the old one stay wrapped.
+    To get several keys from one password (say, a KEK and a separate
+    verifier), derive 64 bytes and split them, or derive with HKDF from the
+    32-byte key.
+
+    Returns the key as raw bytes, not as hex or Base64 text. Encoding it,
+    if ever needed (`Base.encode16/1`, `Base.encode64/1`), is the caller's
+    decision. `argon2_elixir` itself answers in hex; that is decoded here.
+
+    Deterministic: the same inputs and options always give the same key, which
+    is what makes it possible to unwrap a DEK wrapped at an earlier login.
+
+    1. The password is normalized to Unicode NFC when it is valid UTF-8, so
+       "é" typed as one code point or as "e" + combining accent gives the same
+       key. Bytes that are not UTF-8 are used as they are. `normalize: false`
+       turns this off - decide once, because it changes the derived keys.
+    2. `HMAC-SHA256(pepper, password)` mixes in the pepper. An HMAC rather than
+       a concatenation: `"ab" <> "c"` and `"a" <> "bc"` cannot collide, and
+       the result is 32 bytes whatever the password length.
+    3. Argon2id over that with the salt gives the key.
+
+    All Argon2 parameters are passed explicitly; nothing is read from
+    `config :argon2_elixir`, which would otherwise change every key.
+
+    Options: `:length` (bytes, default 32, at least 16), `:t_cost` (passes,
+    default 3), `:m_cost` (memory as a power of two in KiB, default 16 =
+    64 MiB), `:parallelism` (default 4), `:normalize` (default `true`).
+
+    Raises `ArgumentError` for a non-binary input, an empty password, a salt
+    shorter than 16 bytes, a pepper shorter than 32 bytes or a `length:`
+    below 16.
+    """
+    @spec derive_user_kek(binary(), binary(), binary(), [kdf_option()]) :: binary()
+    def derive_user_kek(password, salt, pepper, opts \\ []) do
+        options = Keyword.validate!(opts, @default_kdf_options)
+        check_length!(options[:length])
+        check_binary!(password, "password", 1)
+        check_binary!(salt, "salt", @min_salt_length)
+        check_binary!(pepper, "pepper", @min_pepper_length)
+
+        password
+        |> normalize(options[:normalize])
+        |> then(&:crypto.mac(:hmac, :sha256, pepper, &1))
+        |> Argon2.Base.hash_password(salt,
+            t_cost: options[:t_cost],
+            m_cost: options[:m_cost],
+            parallelism: options[:parallelism],
+            argon2_type: 2,
+            hashlen: options[:length],
+            format: :raw_hash
+        )
+        |> Base.decode16!(case: :lower)
+    end
+
+    @doc "Same as `derive_user_kek/4`."
+    @spec user_kek(binary(), binary(), binary(), [kdf_option()]) :: binary()
+    def user_kek(password, salt, pepper, opts \\ []),
+        do: derive_user_kek(password, salt, pepper, opts)
+
+    # 16 bytes = 128 bits, the least that is still a key; Argon2 itself would
+    # go down to 4.
+    defp check_length!(length) when is_integer(length) and length >= @min_user_kek_length, do: :ok
+
+    defp check_length!(length),
+        do:
+            raise(
+                ArgumentError,
+                "length must be an integer of at least #{@min_user_kek_length} bytes, got: #{inspect(length)}"
+            )
+
+    defp normalize(password, false), do: password
+
+    defp normalize(password, true) do
+        if String.valid?(password), do: :unicode.characters_to_nfc_binary(password), else: password
+    end
+
+    defp check_binary!(value, _name, min_length)
+         when is_binary(value) and byte_size(value) >= min_length,
+         do: :ok
+
+    defp check_binary!(value, name, min_length) when is_binary(value),
+        do:
+            raise(
+                ArgumentError,
+                "#{name} must be at least #{min_length} bytes, got #{byte_size(value)}"
+            )
+
+    defp check_binary!(value, name, _min_length),
+        do: raise(ArgumentError, "#{name} must be a binary, got: #{inspect(value)}")
+end

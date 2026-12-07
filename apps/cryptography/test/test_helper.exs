@@ -1,0 +1,14 @@
+# AES-256-GCM envelope helpers for the key hierarchy tests. A `.exs` required
+# from here rather than compiled as test-only code: the compiled app and the
+# Hex package never depend on it.
+Code.require_file("support/envelope.exs", __DIR__)
+
+# Test tiers are tags, not paths: a bare `mix test` runs the unit tier only,
+# and `mix test.integration` / `mix test.e2e` / `mix test.all` opt the slower
+# tiers back in. Everything here is pure computation (no OS processes, files
+# or network), so it is all unit tier.
+# JUnit XML beside the console output, one file per app under reports/junit/
+# (config/test.exs) - what Jenkins' junit step reads.
+ExUnit.configure(formatters: [JUnitFormatter, ExUnit.CLIFormatter])
+
+ExUnit.start(exclude: [:integration, :e2e])
