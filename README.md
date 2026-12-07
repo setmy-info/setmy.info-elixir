@@ -526,9 +526,11 @@ make deploy-test TEST_HOSTS='one.example.com two.example.com:2222'   # smi-deplo
 make deploy-live LIVE_HOSTS='live.example.com'                         # the same to LIVE
 ```
 
-The version is `@version` in the root `mix.exs`, bumped with
-`src/main/sh/build/update-versions.sh <new-version> ['changelog line']` (the line goes into the
-`%changelog` of every spec), the RPM release `RELEASE` (Jenkins:
+The version is `@version` in the root `mix.exs`, bumped like in the other SMI projects with
+`smi-new-version <new-version>` (or `git new-version <new-version>` for a git flow feature with the
+commit), both from the installed setmy-info-scripts; the project's `.new-version` includes
+`src/main/sh/build/.new-version`, which says what changes. The `%changelog` entries of the specs are
+written by hand. The RPM release is `RELEASE` (Jenkins:
 `SMI_RPM_RELEASE=$BUILD_NUMBER`). No machine is named in this repository: the hosts are `TEST_HOSTS` /
 `LIVE_HOSTS` on the command line, or the Jenkins job variables `SMI_ELIXIR_TEST_HOSTS` /
 `SMI_ELIXIR_LIVE_HOSTS`; without them the Deploy stages deploy nowhere.

@@ -380,8 +380,8 @@ merge to master.
   `SMI_PROFILES=ci` but builds with `MIX_ENV` test, dev and prelive. That is correct, but confusing for newcomers;
   worth one sentence in the README.
 * **Q5. "Version per app" versus "one umbrella version".** The RPM uses the umbrella `@version`, Hex uses each app's
-  `version:`. Bumping one does not bump the other. `src/main/sh/build/update-versions.sh` exists; check that it does
-  what the release flow expects.
+  `version:`. Bumping one does not bump the other: `smi-new-version` (via `.new-version`) changes only the
+  umbrella `@version`, the app versions are bumped by hand.
 * **Q6. Publish order.** Only `commons` and `formatter` are published (M5). Neither needs the other at runtime
   (`formatter` is a dev/test-only dependency of `commons`), so the order and Hex index lag don't matter. They would
   again if a published app ever gets a runtime dependency on another umbrella app.

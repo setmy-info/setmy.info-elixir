@@ -1,0 +1,12 @@
+doVersionChange() {
+    NEW_VERSION="$1"
+    # The umbrella version is the RPM Version (rpm/Makefile reads it from mix.exs and
+    # passes it as smi_version), and RPM allows no "-" in it: 1.2.0-rc.1 is refused.
+    case "${NEW_VERSION}" in
+        *[!0-9.]*) echo "RPM version must be digits and dots only: ${NEW_VERSION}" >&2; return 1 ;;
+    esac
+
+    # Umbrella @version only. The apps under apps/ keep their own version: in their
+    # mix.exs, as the version of their own Hex package, bumped one by one when changed.
+    projectEditFile mix.exs sed -e "s/^\( *@version \"\)[0-9][0-9.]*\"/\1${NEW_VERSION}\"/"
+}
