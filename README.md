@@ -32,26 +32,25 @@ release — except the test VM, where `config/test.exs` turns serving off. In th
 runs with `--no-start` anyway, and the HTTP requests go to the release daemons brought up by the pre steps of
 `lifecycle.exs` (see "Tests").
 
-## Getting started
+## Building
 
 ```sh
+# Getting started
 mix deps.get
 mix compile
 mix test              # unit tier
 mix format            # reformat in place - run before every commit
 iex -S mix            # all four endpoints up; http://127.0.0.1:48101/
+
+# Upgrading dependencies
+mix deps.outdated     # current vs latest of every dependency (mix hex.outdated --all); exits 1 if any is outdated
+mix deps.upgrade      # newest versions the mix.exs requirements allow (deps.update --all + deps.unlock --unused)
+mix hex.outdated APP  # which requirement holds APP back
+
 ```
 
 Everything here runs from the command line and needs no IDE. For IntelliJ IDEA there is one, see
 [`docs/idea-setup.md`](docs/idea-setup.md).
-
-### Upgrading dependencies
-
-```sh
-mix deps.outdated     # current vs latest of every dependency (mix hex.outdated --all); exits 1 if any is outdated
-mix deps.upgrade      # newest versions the mix.exs requirements allow (deps.update --all + deps.unlock --unused)
-mix hex.outdated APP  # which requirement holds APP back
-```
 
 `mix deps.upgrade` only moves `mix.lock`, within the requirements. A dependency marked "Update not possible" needs its
 requirement raised (e.g. `~> 1.7` → `~> 2.0`) by hand in the `mix.exs` that declares it, then another `mix deps.upgrade`.
@@ -309,11 +308,12 @@ in `mix.exs` for `mix hex.audit` (Hex's own advisory database is broader, so it 
 
 ## Publishing — one package per app
 
-Every app is its own Hex package. From the umbrella root, two tasks cover all of them:
+Every app can be packaged for Hex, but only the libraries `commons` and `formatter` are published; the demo apps
+are packaged to test the build and never published. From the umbrella root:
 
 ```sh
 mix package            # build every app's tarball - inspect them first
-mix package.publish    # publish every app to Hex (needs HEX_API_KEY)
+mix package.publish    # publish commons and formatter to Hex (needs HEX_API_KEY)
 ```
 
 Both set `HEX_BUILD` for their own subprocesses only (see below) and use `mix hex.publish package` rather than bare

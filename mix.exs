@@ -222,8 +222,16 @@ defmodule SetmyInfo.Elixir.MixProject do
             # tier, `mix cmd` over the apps) fails. That is why it is not a CI-wide
             # environment variable: `mix cmd` runs each app as a subprocess, which inherits
             # what is set here, so the blast radius stays inside the alias.
+            #
+            # `package` builds every app's tarball, so packaging of the demo apps stays
+            # tested. `package.publish` publishes only the real libraries: the demo apps
+            # exist to exercise the build and must not end up on hex.pm, where a published
+            # package cannot be deleted, only retired.
             package: [&hex_build/1, "cmd mix hex.build"],
-            "package.publish": [&hex_build/1, "cmd mix hex.publish package --yes"],
+            "package.publish": [
+                &hex_build/1,
+                "do --app commons --app formatter cmd mix hex.publish package --yes"
+            ],
             quality: [
                 "format --check-formatted",
                 "compile --warnings-as-errors",

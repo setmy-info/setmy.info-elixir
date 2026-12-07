@@ -253,16 +253,19 @@ pipeline {
                 stage('Release') {
                     when {
                         branch 'master'
-                        // Without a key `mix hex.publish` blocks on an interactive
-                        // authentication prompt, which would hang the build.
-                        expression { env.HEX_API_KEY }
                     }
                     steps {
                         echo 'Put here software release steps'
-                        // `hex.publish package`, not bare `hex.publish`: the bare form also
-                        // builds docs, and ex_doc is an umbrella-root dependency that an app
-                        // directory cannot see.
-                        runCommand 'mix package.publish'
+                        // Hex publishing. Uncomment the three lines below once Jenkins has the
+                        // 'hex-api-key' Secret text credential (docs/T-00004-like-sb.md). The key
+                        // is bound only for this step and masked in the log; without a key
+                        // `mix hex.publish` would block on an interactive authentication prompt.
+                        // `hex.publish package`, not bare `hex.publish`: the bare form also builds
+                        // docs, and ex_doc is an umbrella-root dependency that an app directory
+                        // cannot see.
+                        withCredentials([string(credentialsId: 'hex-api-key', variable: 'HEX_API_KEY')]) {
+                             runCommand 'mix package.publish'
+                        }
                     }
                 }
                 stage('Snapshot') {
