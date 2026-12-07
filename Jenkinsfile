@@ -184,6 +184,14 @@ pipeline {
                         runCommand 'mix deps.get'
                         echo 'Put here build configuration commands'
                         runCommand 'mix deps.unlock --check-unused'
+                        // Informational only: which dependencies have newer versions. `mix
+                        // deps.outdated` exits 1 whenever anything is outdated - also for a
+                        // transitive dependency this repository cannot update, such as hex_core
+                        // held back by sbom's own requirement - so it is reported here but never
+                        // fails the build or the stage.
+                        catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS', message: 'Outdated dependencies found (informational only)') {
+                            runCommand 'mix deps.outdated'
+                        }
                     }
                 }
             }
