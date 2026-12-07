@@ -44,7 +44,7 @@ defmodule Cryptography.MixProject do
     defp deps do
         [
             {:formatter, in_umbrella: true, only: [:dev, :test], runtime: false},
-            {:argon2_elixir, "~> 4.1"},
+            {:argon2_elixir, "~> 5.0"},
             {:sobelow, "~> 0.13", only: [:dev, :test], runtime: false},
             {:sbom, "~> 0.10", only: [:dev, :test], runtime: false},
             {:excoveralls, "~> 0.18", only: :test, runtime: false},
