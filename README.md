@@ -2,7 +2,7 @@
 
 Monorepo for Elixir, Erlang modules, libraries, applications and API-s.
 
-A plain **Mix umbrella project**: every app is independently versioned, independently published to Hex, and
+A plain **Mix umbrella project**: every app is its own Hex package (all share one version), independently published to Hex, and
 independently deployable as its own OTP release. There is no custom build system on top of Mix — the commands below are
 the ones any Elixir developer already knows.
 
@@ -579,10 +579,12 @@ make deploy-test TEST_HOSTS='one.example.com two.example.com:2222'   # smi-deplo
 make deploy-live LIVE_HOSTS='live.example.com'                         # the same to LIVE
 ```
 
-The version is `@version` in the root `mix.exs`, bumped like in the other SMI projects with
+The version is `@version` in the root `mix.exs` (the RPM version) together with every app's `version:` (its Hex
+package version); all of them are bumped at once, like in the other SMI projects, with
 `smi-new-version <new-version>` (or `git new-version <new-version>` for a git flow feature with the
 commit), both from the installed setmy-info-scripts; the project's `.new-version` includes
-`src/main/sh/build/.new-version`, which says what changes. The `%changelog` entries of the specs are
+`src/main/sh/build/.new-version`, which says what changes. Hex accepts a version only once, so a master build
+that publishes without a new version fails in `mix package.publish`. The `%changelog` entries of the specs are
 written by hand. The RPM release is `RELEASE` (Jenkins:
 `SMI_RPM_RELEASE=$BUILD_NUMBER`). No machine is named in this repository: the hosts are `TEST_HOSTS` /
 `LIVE_HOSTS` on the command line, or the Jenkins job variables `SMI_ELIXIR_TEST_HOSTS` /

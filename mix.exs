@@ -7,8 +7,8 @@ defmodule SetmyInfo.Elixir.MixProject do
 
     alias SetmyInfo.Elixir.Lifecycle
 
-    # The umbrella's own version is the version of the RPMs (rpm/Makefile reads
-    # this line). The apps keep their own versions, their Hex package versions.
+    # The version of the RPMs (rpm/Makefile reads this line). The apps' own
+    # versions (their Hex packages) are kept equal to it by `smi-new-version`.
     @version "1.2.0"
 
     @tiers [:integration, :e2e]
@@ -365,8 +365,8 @@ defmodule SetmyInfo.Elixir.MixProject do
         Map.new(@deployable_apps, fn app ->
             {app,
              [
-                 # {:from_app, app} rather than the umbrella root's own version: each
-                 # app is versioned independently, and the release is that app's.
+                 # {:from_app, app}: the release takes the app's own version, which
+                 # `smi-new-version` keeps equal to the umbrella @version.
                  version: {:from_app, app},
                  # Umbrella siblings this app depends on are started inside the release
                  # too (Mix insists: a :permanent app's deps cannot be merely :load).
