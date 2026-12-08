@@ -403,9 +403,9 @@ pipeline {
                 branch 'master'
             }
             steps {
-                echo 'Put here tagging. For example: '
-                echo 'smi-new-tag 1.2.3'
-                echo 'And logic to get tag from source files for example.'
+                // The single version (umbrella @version, which `smi-new-version` keeps equal
+                // to every app's version), read the same way rpm/Makefile reads it.
+                runCommand "ELIXIR_VERSION=\$(sed -n 's/^ *@version \"\\([0-9.]*\\)\".*/\\1/p' mix.exs) && [ -n \"\${ELIXIR_VERSION}\" ] && smi-new-tag \"\${ELIXIR_VERSION}\""
             }
         }
     }
