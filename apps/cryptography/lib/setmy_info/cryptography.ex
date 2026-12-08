@@ -25,6 +25,14 @@ defmodule SetmyInfo.Cryptography do
     `:crypto.crypto_one_time_aead/7` are shown end to end in this app's test
     suite (`test/support/envelope.exs`, `test/unit/key_hierarchy_test.exs`).
 
+    ## Generating the pepper and a master key
+
+    `generate_pepper_file/2` and `generate_master_key_file/2` (both
+    `generate_key_file/2`) write 32 random bytes to a new file with mode
+    `0600`, as raw bytes or as lower-case hex text. Run once per system, then
+    move the file where secrets live (secrets manager, HSM, protected
+    directory); it never belongs in the database.
+
     ## Function names
 
     `random_bytes/0,1` is the main name: Elixir names say what they return,
@@ -82,6 +90,73 @@ defmodule SetmyInfo.Cryptography do
     @doc "64 secure random bytes. Same as `random_bytes(64)`."
     @spec srand64() :: binary()
     def srand64, do: random_bytes(64)
+
+    @typedoc "How a key file holds the key: raw bytes, or lower-case hex text."
+    @type key_file_format :: :binary | :hex
+
+    @type key_file_option :: {:format, key_file_format()} | {:length, pos_integer()}
+
+    @doc """
+    Generates a random secret with `random_bytes/1` and saves it to the new
+    file `path`. Returns `{:ok, path}`, or `{:error, reason}` with a
+    `File` error reason; the secret itself is never returned.
+
+        generate_key_file("/secure/pepper.bin")                  # 32 raw bytes
+        generate_key_file("/secure/pepper.hex", format: :hex)    # 64 hex characters
+        generate_key_file("/secure/master.key", length: 64)      # 64 raw bytes
+
+    Options:
+
+    * `:format` - `:binary` (default) writes the raw bytes; `:hex` writes
+      lower-case hex text, with no trailing newline, so that
+      `Base.decode16!(File.read!(path), case: :lower)` gives the bytes back.
+    * `:length` - bytes of secret, default 32 (at least 16).
+
+    The file must not exist yet: `{:error, :eexist}` otherwise. Overwriting
+    a pepper or a master key would make everything derived from or wrapped
+    under the old one unreadable, so replacing one is left to a deliberate
+    step. The directory must exist (`{:error, :enoent}` otherwise). The file
+    is created with mode `0600` before the secret is written into it.
+    `generate_pepper_file/2` and `generate_master_key_file/2` are the same
+    function under the names of what is generated.
+    """
+    @spec generate_key_file(Path.t(), [key_file_option()]) ::
+            {:ok, Path.t()} | {:error, File.posix() | atom()}
+    def generate_key_file(path, opts \\ []) do
+        options = Keyword.validate!(opts, format: :binary, length: @default_random_bytes)
+        check_length!(options[:length])
+
+        content = options[:length] |> random_bytes() |> encode_key(options[:format])
+
+        # :exclusive - created here or not at all, never an existing file.
+        with {:ok, file} <- File.open(path, [:write, :exclusive, :binary]) do
+            result = with :ok <- File.chmod(path, 0o600), do: IO.binwrite(file, content)
+            File.close(file)
+            if result == :ok, do: {:ok, path}, else: remove_partial(path, result)
+        end
+    end
+
+    # A key file that could not be completed must not be left looking usable.
+    defp remove_partial(path, error) do
+        File.rm(path)
+        error
+    end
+
+    @doc "Generates the system pepper into a new file. Same as `generate_key_file/2`."
+    @spec generate_pepper_file(Path.t(), [key_file_option()]) ::
+            {:ok, Path.t()} | {:error, File.posix() | atom()}
+    def generate_pepper_file(path, opts \\ []), do: generate_key_file(path, opts)
+
+    @doc "Generates a master key into a new file. Same as `generate_key_file/2`."
+    @spec generate_master_key_file(Path.t(), [key_file_option()]) ::
+            {:ok, Path.t()} | {:error, File.posix() | atom()}
+    def generate_master_key_file(path, opts \\ []), do: generate_key_file(path, opts)
+
+    defp encode_key(bytes, :binary), do: bytes
+    defp encode_key(bytes, :hex), do: Base.encode16(bytes, case: :lower)
+
+    defp encode_key(_bytes, format),
+        do: raise(ArgumentError, "format must be :binary or :hex, got: #{inspect(format)}")
 
     @doc """
     Derives a user's key-encryption key from `password`, their `salt` and the
