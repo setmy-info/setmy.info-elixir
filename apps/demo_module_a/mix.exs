@@ -10,7 +10,7 @@ defmodule DemoModuleA.MixProject do
             deps_path: "../../deps",
             lockfile: "../../mix.lock",
             elixir: "~> 1.19",
-            description: "Module A - base module, no local dependencies.",
+            description: "Module A - base module, depends only on the commons library.",
             package: package(),
             start_permanent: Mix.env() == :live,
             # Declared per app, not only at the umbrella root: `mix test --cover`
@@ -51,6 +51,8 @@ defmodule DemoModuleA.MixProject do
             # requirement. Declared by every app so `mix format` also works with
             # that app as the current project (`cd apps/<name> && mix format`).
             {:formatter, in_umbrella: true, only: [:dev, :test], runtime: false},
+            # The HTTP endpoint and its security headers (SetmyInfo.Commons.Web.*).
+            sibling(:commons, :setmy_info_commons),
             {:plug_cowboy, "~> 2.7"},
             {:sobelow, "~> 0.13", only: [:dev, :test], runtime: false},
             {:sbom, "~> 0.10", only: [:dev, :test], runtime: false},
@@ -61,5 +63,14 @@ defmodule DemoModuleA.MixProject do
             # project (`cd apps/<name> && mix test`).
             {:junit_formatter, "~> 3.4", only: :test, runtime: false}
         ]
+    end
+
+    # An umbrella sibling: `:hex` only while a package is built (HEX_BUILD, set
+    # by `mix package`), see "Why HEX_BUILD" in the umbrella README and the
+    # longer version of this function in demo_module_c's mix.exs.
+    defp sibling(app, hex_package) do
+        if System.get_env("HEX_BUILD") not in [nil, ""],
+            do: {app, "~> 1.0", in_umbrella: true, hex: hex_package},
+            else: {app, "~> 1.0", in_umbrella: true}
     end
 end

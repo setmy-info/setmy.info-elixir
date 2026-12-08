@@ -29,4 +29,16 @@ defmodule SetmyInfo.DemoModuleA.ServerTest do
     test "answers 404 for anything else" do
         {:ok, {{_, 404, _}, _headers, _body}} = :httpc.request(base() ++ ~c"/no-such-page")
     end
+
+    # ADR-0046, checked on the release artifact itself. :httpc gives header
+    # names in lower case, as charlists.
+    test "every response carries the security headers, the 404 too, and no HSTS over HTTP" do
+        for path <- [~c"/", ~c"/no-such-page"] do
+            {:ok, {_status, headers, _body}} = :httpc.request(base() ++ path)
+
+            assert {~c"x-content-type-options", ~c"nosniff"} in headers
+            assert {~c"x-frame-options", ~c"DENY"} in headers
+            refute List.keymember?(headers, ~c"strict-transport-security", 0)
+        end
+    end
 end

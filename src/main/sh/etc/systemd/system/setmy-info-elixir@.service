@@ -27,6 +27,26 @@ PrivateTmp=true
 ProtectSystem=strict
 ReadWritePaths=/var/opt/setmy.info/elixir
 ProtectHome=true
+# More sandboxing (ADR-0046: OS sandboxing when exposed directly). The endpoints use
+# unprivileged ports (48101...), so the service needs no capability at all.
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# Not MemoryDenyWriteExecute=true: the BEAM JIT writes and then runs machine code,
+# the VM would not start.
 
 [Install]
 WantedBy=multi-user.target

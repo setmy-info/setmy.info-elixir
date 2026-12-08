@@ -19,12 +19,13 @@ no workspace-linking problem to solve the way npm/`pip` had to.
 
 - `commons` (Hex `setmy_info_commons`) — **not a demo app**: the real, reusable library of this repo, Spring Boot style
   layered application configuration. The Elixir row of `clj-commons` and `python-commons` (see "Application
-  configuration" below). A library: no supervision tree, no port.
+  configuration" below). A library: no supervision tree, no port. Also the HTTP edge helpers every service uses
+  (`SetmyInfo.Commons.Web.*`, see "HTTP edge" below), with `plug` as an optional dependency.
 - `executor` (Hex `setmy_info_executor`) — **not a demo app**: runs external commands. The Elixir row of `java-exec`
   (see "Running external commands" below). A library with no dependencies beyond the standard library.
 - `cryptography` (Hex `setmy_info_cryptography`) — **not a demo app**: key hierarchy helpers, secure random bytes and
   `USER_KEK` derivation with Argon2id (see "Key hierarchy" below). Not named `crypto`: that is OTP's own application.
-- `demo_module_a` (Hex `setmy_info_demo_module_a`) — base app, no local deps
+- `demo_module_a` (Hex `setmy_info_demo_module_a`) — base app, depends only on `commons`
 - `demo_module_b` (Hex `setmy_info_demo_module_b`) — the typed worked example: full `@spec` coverage
 - `demo_module_c` (Hex `setmy_info_demo_module_c`) — depends on `a` and `b`; typed and untyped code side by side
 - `demo_module_d` (Hex `setmy_info_demo_module_d`) — depends on `c`, the deepest node in the demo graph
@@ -35,6 +36,42 @@ serving that app's `priv/web/index.html` on its own port (`48101`/`48111`/`48121
 release — except the test VM, where `config/test.exs` turns serving off. In the integration and e2e tiers the test VM
 runs with `--no-start` anyway, and the HTTP requests go to the release daemons brought up by the pre steps of
 `lifecycle.exs` (see "Tests").
+
+## HTTP edge (ADR-0046)
+
+Every endpoint is built by `SetmyInfo.Commons.Web.Endpoint.child_spec(app, plug)` from the app's configuration, and
+every pipeline starts with `SetmyInfo.Commons.Web.SecurityHeaders`. Nothing about the edge is in code:
+
+| Setting                         | Where                                                                | Now                                   |
+|---------------------------------|----------------------------------------------------------------------|---------------------------------------|
+| port                            | `config/config.exs`                                                  | 48101 / 48111 / 48121 / 48131         |
+| bind address                    | `config/config.exs`, `SETMY_INFO_HTTP_BIND` (`config/runtime.exs`)   | `127.0.0.1`                           |
+| timeouts, connection limit      | `config/config.exs` (`protocol_options`, `max_connections`)         | idle 30 s, request 10 s, 100 requests per connection, 1024 connections |
+| HTTPS (TLS 1.3/1.2, strong ciphers) | `config/runtime.exs`, prepared and commented out                 | off: plain HTTP                       |
+| security headers                | `SecurityHeaders` plug                                               | `nosniff`, `X-Frame-Options: DENY`, referrer policy; HSTS only on HTTPS |
+
+**Turning HTTPS on** takes two steps, both prepared:
+
+1. Uncomment the HTTPS block at the end of `config/runtime.exs`.
+2. Set `SETMY_INFO_TLS_CERTFILE` and `SETMY_INFO_TLS_KEYFILE` (optionally `SETMY_INFO_TLS_CACERTFILE` for the chain).
+   On installed machines the lines are already in `machine.env`, commented out; put them in `local.env` or uncomment
+   them. The files must be readable by the `microservice` user.
+
+Then the endpoints serve only TLS on their usual ports and send HSTS. A missing variable or certificate file stops the
+start, so there is no silent fallback to HTTP. Without the variables, the uncommented block does nothing. The
+integration and e2e tiers use `http://`, so keep the certificate variables unset wherever the tests run.
+
+`config/runtime.exs` runs in all three ways an app starts: under Mix, in an OTP release, and installed, where
+`smi-elixir-start` reads it before it starts the app.
+
+**Rules for the first REST endpoint** (ADR-0046):
+
+- Route with `Plug.Router`, not Phoenix.
+- Parse bodies only with `Plug.Parsers` and an explicit `:length` limit, before any route that reads a body. The line is
+  prepared, commented out, in each demo `web.ex`:
+  `plug(Plug.Parsers, parsers: [:json], json_decoder: JSON, length: 1_000_000)`.
+- Never create atoms from request data (no `String.to_atom/1`, no `keys: :atoms`).
+- Keep `SecurityHeaders` first in the pipeline, so that error responses carry the headers too.
 
 ## Building
 
@@ -504,6 +541,7 @@ build's `sys.config` (`config.exs` + `live.exs`, written by `rpm/Makefile`). A s
 ```
 /opt/setmy.info/lib/elixir/modules/<app>/{ebin,priv}            the apps and their Hex libraries
 /opt/setmy.info/lib/elixir/config/sys.config                    the umbrella's configuration
+/opt/setmy.info/lib/elixir/config/runtime.exs                   settings from the environment, read at start
 /opt/setmy.info/bin/smi-elixir-start                            starts an app: the service's ExecStart
 /opt/setmy.info/bin/smi-demo-module-a                           example CLI tool
 /opt/setmy.info/etc/elixir/elixir.env                           every machine
@@ -515,7 +553,9 @@ build's `sys.config` (`config.exs` + `live.exs`, written by `rpm/Makefile`). A s
 
 - **Services**: `setmy-info-elixir@<app>.service` runs `smi-elixir-start <app>`, which starts `<app>`
   with `-<app> serve true` (in `live.exs` no app serves) and, when set, `-logger level
-  $SETMY_INFO_LOG_LEVEL`; systemd loads the env files. `%post` enables and restarts the apps in
+  $SETMY_INFO_LOG_LEVEL`, then applies `config/runtime.exs` (bind address, HTTPS; see "HTTP edge");
+  systemd loads the env files. The unit is sandboxed (no capabilities, read-only system, restricted
+  address families and system calls); `MemoryDenyWriteExecute` is left out because the BEAM JIT needs it. `%post` enables and restarts the apps in
   `%global services` of the spec.
 - **CLI tools**: a module with `main/1` returning the exit status, plus a copy of
   `src/main/sh/bin/smi-demo-module-a` naming it, listed in `%install` and `%files` of both specs.

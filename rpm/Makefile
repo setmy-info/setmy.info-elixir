@@ -51,6 +51,7 @@ tarball:
 	done
 	cd $(REPO) && elixir -e 'IO.write(:io_lib.format("~p.~n", [Config.Reader.read!("config/config.exs", env: :live)]))' \
 	    > $(SRCDIR)/config/sys.config
+	cp -a $(REPO)/config/runtime.exs $(SRCDIR)/config/
 	cp -a $(REPO)/src/main/sh $(SRCDIR)/src/main/
 	cp -a $(REPO)/LICENSE $(SRCDIR)/
 	tar -C $(STAGE) -czf $(TARBALL) $(SRCNAME)-$(VERSION)

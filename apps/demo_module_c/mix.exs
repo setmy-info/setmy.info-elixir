@@ -51,6 +51,8 @@ defmodule DemoModuleC.MixProject do
             # requirement. Declared by every app so `mix format` also works with
             # that app as the current project (`cd apps/<name> && mix format`).
             {:formatter, in_umbrella: true, only: [:dev, :test], runtime: false},
+            # The HTTP endpoint and its security headers (SetmyInfo.Commons.Web.*).
+            sibling(:commons, :setmy_info_commons),
             sibling(:demo_module_a, :setmy_info_demo_module_a),
             sibling(:demo_module_b, :setmy_info_demo_module_b),
             {:plug_cowboy, "~> 2.7"},

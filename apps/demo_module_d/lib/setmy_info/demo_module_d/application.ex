@@ -3,7 +3,8 @@ defmodule SetmyInfo.DemoModuleD.Application do
     OTP application and supervision tree for `demo_module_d`.
 
     Supervises one Cowboy endpoint serving the app's `priv/web` demo page on
-    the port configured in `config/config.exs`. Because this is the app's
+    the port configured in `config/config.exs` (HTTP now, HTTPS prepared:
+    see `config/runtime.exs`). Because this is the app's
     `mod:` callback, the endpoint is running for anything that starts the
     application - `iex -S mix` and `mix run --no-halt` alike - except the test
     VM, where `config/test.exs` turns serving off. The integration
@@ -15,16 +16,16 @@ defmodule SetmyInfo.DemoModuleD.Application do
 
     use Application
 
+    alias SetmyInfo.Commons.Web.Endpoint
+
     @impl Application
     def start(_type, _args) do
         children =
             if serve?() do
-                [
-                    {Plug.Cowboy,
-                     scheme: :http,
-                     plug: SetmyInfo.DemoModuleD.Web,
-                     options: [port: port(), ip: {127, 0, 0, 1}]}
-                ]
+                # Port, bind address, scheme (HTTP or HTTPS), TLS files and
+                # timeouts all come from config - config/config.exs, then
+                # config/runtime.exs - see SetmyInfo.Commons.Web.Endpoint.
+                [Endpoint.child_spec(:demo_module_d, SetmyInfo.DemoModuleD.Web)]
             else
                 []
             end
@@ -34,10 +35,6 @@ defmodule SetmyInfo.DemoModuleD.Application do
             name: SetmyInfo.DemoModuleD.Supervisor
         )
     end
-
-    # fetch_env!, not get_env with a default: the port belongs in config/config.exs
-    # and nowhere else, so a missing one is a misconfiguration, not a fallback.
-    defp port, do: Application.fetch_env!(:demo_module_d, :port)
 
     # Off inside another app's OTP release, where this app is a library
     # (config/runtime.exs), and in the test VM (config/test.exs). Default

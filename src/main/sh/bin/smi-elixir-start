@@ -16,6 +16,14 @@ ERL_LIBS="${SMI_ELIXIR_MODULES_DIR:-${SMI_ELIXIR_LIB_DIR}/modules}"
 export PATH ERL_LIBS
 
 # sys.config is the build's configuration; the -<app> <key> <value> flags override it.
+# Then config/runtime.exs, as a release would run it: the settings taken from the
+# environment at start (SETMY_INFO_HTTP_BIND, the prepared HTTPS block). The apps are
+# loaded first, so that loading them later does not put the sys.config values back.
+RUNTIME_CONFIG="${SMI_ELIXIR_LIB_DIR}/config/runtime.exs"
 exec elixir --erl-config "${SMI_ELIXIR_LIB_DIR}/config/sys.config" \
     --erl "-${APP} serve true${SETMY_INFO_LOG_LEVEL:+ -logger level ${SETMY_INFO_LOG_LEVEL}}" \
-    --no-halt -e "{:ok, _} = Application.ensure_all_started(:${APP}, :permanent)"
+    --no-halt -e "
+        runtime = Config.Reader.read!(\"${RUNTIME_CONFIG}\", env: :live)
+        Enum.each(runtime, fn {app, _} -> Application.load(app) end)
+        Application.put_all_env(runtime)
+        {:ok, _} = Application.ensure_all_started(:${APP}, :permanent)"

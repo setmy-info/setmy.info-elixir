@@ -442,7 +442,9 @@ defmodule SetmyInfo.Elixir.MixProject do
         end
     end
 
-    defp wait_for_port(app, attempts \\ 50) do
+    # 150 x (connect + 200 ms) = at least 30 s. A cold release start, four VMs at
+    # once on a busy CI agent, takes about 10 s already; 10 s was too short.
+    defp wait_for_port(app, attempts \\ 150) do
         port = Application.fetch_env!(app, :port)
 
         case :gen_tcp.connect(~c"127.0.0.1", port, [], 200) do

@@ -145,6 +145,9 @@ so packaging of the demo apps stays tested in every build. The selection was che
 
 ### M6. Cold-start timeout in `wait_for_port` makes the Jenkins build flaky
 
+**Status: done.** `wait_for_port/2` now waits at least 30 s (150 attempts). Measured locally: a cold start of the four
+releases takes about 9 s before the first port answers.
+
 The first `mix test.integration` after a fresh release build failed: `demo_module_a did not open port 48101`. The
 second, identical run passed, and so did `test.e2e`. `wait_for_port/2` waits about 10 s in total (50 × 200 ms sleep +
 200 ms connect timeout). A cold first boot of four releases on a busy agent takes longer than that. The Jenkinsfile

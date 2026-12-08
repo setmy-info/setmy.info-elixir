@@ -12,6 +12,13 @@ defmodule SetmyInfo.DemoModuleB.Web do
     # Tags each request's log lines with a request_id - config/live.exs and
     # config/prelive.exs carry it in the logger metadata.
     plug(Plug.RequestId)
+    # ADR-0046 security headers, first, so that every response carries them,
+    # the 404 included. HSTS is added by itself once the endpoint serves HTTPS.
+    plug(SetmyInfo.Commons.Web.SecurityHeaders)
+    # Nothing reads a request body yet. The first route that does needs a body
+    # size limit in front of it (ADR-0046), and routes with Plug.Router:
+    #
+    #     plug(Plug.Parsers, parsers: [:json], json_decoder: JSON, length: 1_000_000)
     plug(:index)
     plug(Plug.Static, at: "/", from: {:demo_module_b, "priv/web"})
     plug(:not_found)
