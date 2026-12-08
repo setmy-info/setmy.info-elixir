@@ -9,7 +9,7 @@ defmodule SetmyInfo.Elixir.MixProject do
 
     # The umbrella's own version is the version of the RPMs (rpm/Makefile reads
     # this line). The apps keep their own versions, their Hex package versions.
-    @version "1.1.0"
+    @version "1.2.0"
 
     @tiers [:integration, :e2e]
     @all_tiers_args ["--include", "integration", "--include", "e2e", "--no-start"]
