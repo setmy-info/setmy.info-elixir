@@ -243,4 +243,62 @@ defmodule SetmyInfo.CryptographyTest do
             end
         end
     end
+
+    describe "password_hmac/3 and argon2id_kdf/3 - the steps of derive_user_kek/4" do
+        test "password_hmac is HMAC-SHA256(pepper, password) (independent reference: Python hmac)" do
+            assert Cryptography.password_hmac("correct horse battery staple", @pepper)
+                   |> Base.encode16(case: :lower) ==
+                       "383724c00fe128972de9ee06ddc180c58db404df5d4b825fa7bb31198325aa53"
+        end
+
+        test "the two steps give the derive_user_kek known answer" do
+            assert "correct horse battery staple"
+                   |> Cryptography.password_hmac(@pepper)
+                   |> Cryptography.argon2id_kdf(@salt)
+                   |> Base.encode16(case: :lower) ==
+                       "dcff54ae35fd2e7f252dee13c722318b1f659726d71eea47354c5420515ccbdc"
+        end
+
+        test "options go to the step they belong to" do
+            composed = "e\u0301"
+            nfc = "\u00e9"
+
+            assert Cryptography.password_hmac(composed, @pepper) ==
+                     Cryptography.password_hmac(nfc, @pepper)
+
+            refute Cryptography.password_hmac(composed, @pepper, normalize: false) ==
+                     Cryptography.password_hmac(nfc, @pepper)
+
+            assert "secret"
+                   |> Cryptography.password_hmac(@pepper, normalize: false)
+                   |> Cryptography.argon2id_kdf(@salt, [length: 64] ++ @fast) ==
+                       Cryptography.derive_user_kek(
+                           "secret",
+                           @salt,
+                           @pepper,
+                           [length: 64, normalize: false] ++ @fast
+                       )
+        end
+
+        test "invalid input raises" do
+            assert_raise ArgumentError, ~r/password/, fn -> Cryptography.password_hmac("", @pepper) end
+            assert_raise ArgumentError, ~r/pepper/, fn -> Cryptography.password_hmac("pw", "short") end
+
+            assert_raise ArgumentError, ~r/secret/, fn ->
+                Cryptography.argon2id_kdf("", @salt, @fast)
+            end
+
+            assert_raise ArgumentError, ~r/salt/, fn ->
+                Cryptography.argon2id_kdf("s", "short", @fast)
+            end
+
+            assert_raise ArgumentError, ~r/length/, fn ->
+                Cryptography.argon2id_kdf("s", @salt, [length: 8] ++ @fast)
+            end
+
+            assert_raise ArgumentError, fn ->
+                Cryptography.argon2id_kdf("s", @salt, normalize: true)
+            end
+        end
+    end
 end

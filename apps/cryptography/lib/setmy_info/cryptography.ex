@@ -46,6 +46,8 @@ defmodule SetmyInfo.Cryptography do
     states the same with an argument.
     """
 
+    alias SetmyInfo.Commons.File.Operations
+
     @default_random_bytes 32
     @min_user_kek_length 16
     @min_salt_length 16
@@ -116,7 +118,9 @@ defmodule SetmyInfo.Cryptography do
       `Base.decode16!(File.read!(path), case: :lower)` gives the bytes back.
     * `:length` - bytes of secret, default 32 (at least 16).
 
-    The file must not exist yet: `{:error, :eexist}` otherwise. Overwriting
+    The file is written with `SetmyInfo.Commons.File.Operations.create_file/3`
+    and `mode: 0o600`, which also saves computed keys (`password_hmac/3`,
+    `argon2id_kdf/3`) the same way. The file must not exist yet: `{:error, :eexist}` otherwise. Overwriting
     a pepper or a master key would make everything derived from or wrapped
     under the old one unreadable, so replacing one is left to a deliberate
     step. The directory must exist (`{:error, :enoent}` otherwise). The file
@@ -130,19 +134,7 @@ defmodule SetmyInfo.Cryptography do
         check_length!(options[:length])
 
         content = options[:length] |> random_bytes() |> encode_key(options[:format])
-
-        # :exclusive - created here or not at all, never an existing file.
-        with {:ok, file} <- File.open(path, [:write, :exclusive, :binary]) do
-            result = with :ok <- File.chmod(path, 0o600), do: IO.binwrite(file, content)
-            File.close(file)
-            if result == :ok, do: {:ok, path}, else: remove_partial(path, result)
-        end
-    end
-
-    # A key file that could not be completed must not be left looking usable.
-    defp remove_partial(path, error) do
-        File.rm(path)
-        error
+        Operations.create_file(path, content, mode: 0o600)
     end
 
     @doc "Generates the system pepper into a new file. Same as `generate_key_file/2`."
@@ -191,10 +183,10 @@ defmodule SetmyInfo.Cryptography do
        "é" typed as one code point or as "e" + combining accent gives the same
        key. Bytes that are not UTF-8 are used as they are. `normalize: false`
        turns this off - decide once, because it changes the derived keys.
-    2. `HMAC-SHA256(pepper, password)` mixes in the pepper. An HMAC rather than
+    2. `HMAC-SHA256(pepper, password)` mixes in the pepper (`password_hmac/3`). An HMAC rather than
        a concatenation: `"ab" <> "c"` and `"a" <> "bc"` cannot collide, and
        the result is 32 bytes whatever the password length.
-    3. Argon2id over that with the salt gives the key.
+    3. Argon2id over that with the salt gives the key (`argon2id_kdf/3`).
 
     All Argon2 parameters are passed explicitly; nothing is read from
     `config :argon2_elixir`, which would otherwise change every key.
@@ -210,14 +202,54 @@ defmodule SetmyInfo.Cryptography do
     @spec derive_user_kek(binary(), binary(), binary(), [kdf_option()]) :: binary()
     def derive_user_kek(password, salt, pepper, opts \\ []) do
         options = Keyword.validate!(opts, @default_kdf_options)
+        {hmac_options, kdf_options} = Keyword.split(options, [:normalize])
         check_length!(options[:length])
-        check_binary!(password, "password", 1)
         check_binary!(salt, "salt", @min_salt_length)
+
+        password |> password_hmac(pepper, hmac_options) |> argon2id_kdf(salt, kdf_options)
+    end
+
+    @doc """
+    Step 1 and 2 of `derive_user_kek/4` alone: `HMAC-SHA256(pepper, password)`,
+    the password normalized to Unicode NFC first when it is valid UTF-8.
+    Returns 32 raw bytes, the `secret` for `argon2id_kdf/3`:
+
+        password |> password_hmac(pepper) |> argon2id_kdf(salt)   # == derive_user_kek(password, salt, pepper)
+
+    The result stands in for the password plus the pepper: keep it as secret
+    as both. Options: `:normalize` (default `true`). Raises `ArgumentError` for
+    a non-binary input, an empty password or a pepper shorter than 32 bytes.
+    """
+    @spec password_hmac(binary(), binary(), [{:normalize, boolean()}]) :: binary()
+    def password_hmac(password, pepper, opts \\ []) do
+        options = Keyword.validate!(opts, normalize: true)
+        check_binary!(password, "password", 1)
         check_binary!(pepper, "pepper", @min_pepper_length)
 
-        password
-        |> normalize(options[:normalize])
-        |> then(&:crypto.mac(:hmac, :sha256, pepper, &1))
+        :crypto.mac(:hmac, :sha256, pepper, normalize(password, options[:normalize]))
+    end
+
+    @doc """
+    Step 3 of `derive_user_kek/4` alone: Argon2id over `secret` with `salt`,
+    with the same explicit parameters and defaults. Returns `length:` raw
+    bytes, 32 by default:
+
+        hmac |> argon2id_kdf(salt)               # 32 bytes, the USER_KEK
+        hmac |> argon2id_kdf(salt, length: 64)   # 64 bytes
+
+    Options: `:length` (bytes, default 32, at least 16), `:t_cost` (default 3),
+    `:m_cost` (default 16 = 64 MiB), `:parallelism` (default 4). Raises
+    `ArgumentError` for a non-binary input, an empty secret, a salt shorter
+    than 16 bytes or a `length:` below 16.
+    """
+    @spec argon2id_kdf(binary(), binary(), [kdf_option()]) :: binary()
+    def argon2id_kdf(secret, salt, opts \\ []) do
+        options = Keyword.validate!(opts, Keyword.delete(@default_kdf_options, :normalize))
+        check_length!(options[:length])
+        check_binary!(secret, "secret", 1)
+        check_binary!(salt, "salt", @min_salt_length)
+
+        secret
         |> Argon2.Base.hash_password(salt,
             t_cost: options[:t_cost],
             m_cost: options[:m_cost],

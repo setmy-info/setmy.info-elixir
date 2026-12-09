@@ -6,7 +6,7 @@ defmodule Cryptography.MixProject do
             # Not `:crypto`: that is Erlang/OTP's own application, and two
             # applications with one name cannot be loaded into one VM.
             app: :cryptography,
-            version: "1.2.0",
+            version: "1.3.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
@@ -14,7 +14,8 @@ defmodule Cryptography.MixProject do
             elixir: "~> 1.19",
             description:
                 "Key hierarchy helpers: secure random bytes, and USER_KEK derivation from " <>
-                    "password, per-user salt and system pepper with Argon2id, for wrapping DEKs.",
+                    "password, per-user salt and system pepper with Argon2id, for wrapping DEKs, " <>
+                    "and key files.",
             package: package(),
             start_permanent: Mix.env() == :live,
             # Declared per app, not only at the umbrella root: `mix test --cover`
@@ -39,11 +40,12 @@ defmodule Cryptography.MixProject do
 
     # argon2_elixir is the one runtime dependency: Argon2id for USER_KEK. It is
     # a C NIF, so building needs a C compiler and make (also on the CI agent).
-    # Randomness and AES-GCM come from OTP's :crypto. No `commons`: nothing in
-    # it is needed here.
+    # Randomness and AES-GCM come from OTP's :crypto. `commons` writes the key
+    # files (SetmyInfo.Commons.File.Operations.create_file/3).
     defp deps do
         [
             {:formatter, in_umbrella: true, only: [:dev, :test], runtime: false},
+            sibling(:commons, :setmy_info_commons),
             {:argon2_elixir, "~> 5.0"},
             {:sobelow, "~> 0.13", only: [:dev, :test], runtime: false},
             {:sbom, "~> 0.10", only: [:dev, :test], runtime: false},
@@ -54,6 +56,16 @@ defmodule Cryptography.MixProject do
             # project (`cd apps/<name> && mix test`).
             {:junit_formatter, "~> 3.4", only: :test, runtime: false}
         ]
+    end
+
+    # An umbrella sibling: `:hex` only while a package is built (HEX_BUILD, set
+    # by `mix package`), see "Why HEX_BUILD" in the umbrella README. Locally the
+    # sibling's source is used, so nothing has to be on Hex first. 1.3: the
+    # first commons with create_file/3.
+    defp sibling(app, hex_package) do
+        if System.get_env("HEX_BUILD") not in [nil, ""],
+            do: {app, "~> 1.3", in_umbrella: true, hex: hex_package},
+            else: {app, "~> 1.3", in_umbrella: true}
     end
 
     def application do

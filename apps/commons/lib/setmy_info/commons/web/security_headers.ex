@@ -32,7 +32,11 @@ defmodule SetmyInfo.Commons.Web.SecurityHeaders do
     project that uses this plug already has it through `plug_cowboy`.
     """
 
-    @behaviour Plug
+    # A module plug: init/1 and call/2. No `@behaviour Plug` (nor `@impl`): plug
+    # is an optional dependency of commons, and without it (a consumer that only
+    # uses the other modules, e.g. through Mix.install) commons still compiles,
+    # quietly; this module is then just never called.
+    @compile {:no_warn_undefined, Plug.Conn}
 
     @default_headers [
         {"x-content-type-options", "nosniff"},
@@ -42,7 +46,6 @@ defmodule SetmyInfo.Commons.Web.SecurityHeaders do
 
     @default_hsts "max-age=31536000; includeSubDomains"
 
-    @impl Plug
     def init(opts) do
         opts = Keyword.validate!(opts, headers: [], hsts: @default_hsts)
         extra = opts[:headers]
@@ -54,14 +57,15 @@ defmodule SetmyInfo.Commons.Web.SecurityHeaders do
         }
     end
 
-    @impl Plug
     def call(conn, %{headers: headers, hsts: hsts}) do
         conn
         |> Plug.Conn.merge_resp_headers(headers)
         |> put_hsts(hsts)
     end
 
-    defp put_hsts(%Plug.Conn{scheme: :https} = conn, hsts) when is_binary(hsts),
+    # A map pattern, not %Plug.Conn{}: plug is an optional dependency of commons,
+    # and a struct pattern would make commons fail to compile without it.
+    defp put_hsts(%{scheme: :https} = conn, hsts) when is_binary(hsts),
         do: Plug.Conn.put_resp_header(conn, "strict-transport-security", hsts)
 
     defp put_hsts(conn, _hsts), do: conn

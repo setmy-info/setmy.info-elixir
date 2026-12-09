@@ -2,7 +2,7 @@
 
 Monorepo for Elixir, Erlang modules, libraries, applications and API-s.
 
-A plain **Mix umbrella project**: every app is its own Hex package (all share one version), independently published to Hex, and
+A plain **Mix umbrella project**: every app is its own Hex package (the libraries share one version), independently published to Hex, and
 independently deployable as its own OTP release. There is no custom build system on top of Mix — the commands below are
 the ones any Elixir developer already knows.
 
@@ -238,6 +238,19 @@ passes, 4 lanes), all passed explicitly so `config :argon2_elixir` can never cha
 computed with the reference `argon2` CLI pin the derivation. Wrapping the DEK and encrypting data (AES-256-GCM with a
 random nonce and AAD binding the user and the field) are shown end to end in `test/unit/key_hierarchy_test.exs`, with
 the helpers in `test/support/envelope.exs`.
+
+The two steps are also functions of their own, for one step at a time (for example with files in between):
+`password_hmac(password, pepper)` is the HMAC (32 bytes), `argon2id_kdf(hmac, salt)` the Argon2id, and together they
+are `derive_user_kek/4`. `create_file(path, data, mode: 0o600)` of commons' `SetmyInfo.Commons.File.Operations` saves
+data as it is into a new file (never overwriting, unless `overwrite: true`) with mode `0600`, as the generated keys
+are saved:
+
+```elixir
+pepper = File.read!("/secure/pepper.bin")
+salt = File.read!("/secure/salt.bin")
+kek = password |> Cryptography.password_hmac(pepper) |> Cryptography.argon2id_kdf(salt)
+SetmyInfo.Commons.File.Operations.create_file("kek.bin", kek, mode: 0o600)
+```
 
 `random_bytes/0,1` is the main name for secure random bytes (`:crypto.strong_rand_bytes/1`); `srand/0,1`, `srand32/0`
 and `srand64/0` delegate to it. `argon2_elixir` is a C NIF: building needs a C compiler and `make`, also on the CI agent.
@@ -581,11 +594,12 @@ make deploy-test TEST_HOSTS='one.example.com two.example.com:2222'   # smi-deplo
 make deploy-live LIVE_HOSTS='live.example.com'                         # the same to LIVE
 ```
 
-The version is `@version` in the root `mix.exs` (the RPM version) together with every app's `version:` (its Hex
-package version); all of them are bumped at once, like in the other SMI projects, with
+The version is `@version` in the root `mix.exs` (the RPM version) together with the `version:` of every library
+app (its Hex package version); all of them are bumped at once, like in the other SMI projects, with
 `smi-new-version <new-version>` (or `git new-version <new-version>` for a git flow feature with the
 commit), both from the installed setmy-info-scripts; the project's `.new-version` includes
-`src/main/sh/build/.new-version`, which says what changes. Hex accepts a version only once, so a master build
+`src/main/sh/build/.new-version`, which says what changes. The demo modules (`apps/demo_module_*`) are not
+published and keep their own version. Hex accepts a version only once, so a master build
 that publishes without a new version fails in `mix package.publish`. The `%changelog` entries of the specs are
 written by hand. The RPM release is `RELEASE` (Jenkins:
 `SMI_RPM_RELEASE=$BUILD_NUMBER`). No machine is named in this repository: the hosts are `TEST_HOSTS` /

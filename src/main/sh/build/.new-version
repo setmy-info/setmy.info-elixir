@@ -6,11 +6,15 @@ doVersionChange() {
         *[!0-9.]*) echo "RPM version must be digits and dots only: ${NEW_VERSION}" >&2; return 1 ;;
     esac
 
-    # One version for everything: the umbrella @version (RPMs) and every app's own
-    # version (its Hex package). Hex publishes a version once only, so a master build
-    # whose apps kept an already published version fails in `mix package.publish`.
+    # One version for the umbrella @version (RPMs) and every library app (its Hex
+    # package). Hex publishes a version once only, so a master build whose libraries
+    # kept an already published version fails in `mix package.publish`. The demo
+    # modules (apps/demo_module_*) are not published and keep their own version.
     projectEditFile mix.exs sed -e "s/^\( *@version \"\)[0-9][0-9.]*\"/\1${NEW_VERSION}\"/"
     for APP_MIX in apps/*/mix.exs; do
+        case "${APP_MIX}" in
+            apps/demo_module_*) continue ;;
+        esac
         projectEditFile "${APP_MIX}" sed -e "s/^\( *version: \"\)[0-9][0-9.]*\"/\1${NEW_VERSION}\"/"
     done
 }

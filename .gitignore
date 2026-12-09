@@ -38,4 +38,4 @@ cursor.session.cmd
 # rpm/Makefile staging directory
 /rpm/.stage
 
-apps/cryptography/tmp/
+apps/*/tmp/

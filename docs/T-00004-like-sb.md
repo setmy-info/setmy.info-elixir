@@ -384,7 +384,7 @@ merge to master.
   worth one sentence in the README.
 * **Q5. "Version per app" versus "one umbrella version".** The RPM uses the umbrella `@version`, Hex uses each app's
   `version:`. Status: resolved - `smi-new-version` (via `.new-version`) sets the umbrella `@version` and every
-  app's `version:` to the same value. Before that, master builds republished the apps' 1.0.0 and Hex refused it.
+  library app's `version:` to the same value (the demo modules keep their own). Before that, master builds republished the apps' 1.0.0 and Hex refused it.
 * **Q6. Publish order.** Only `commons` and `formatter` are published (M5). Neither needs the other at runtime
   (`formatter` is a dev/test-only dependency of `commons`), so the order and Hex index lag don't matter. They would
   again if a published app ever gets a runtime dependency on another umbrella app.
