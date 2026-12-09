@@ -181,6 +181,13 @@ pipeline {
                 stage('Install') {
                     steps {
                         echo 'Preparing the software to be built. Installation commands go here.'
+                        // The workspace keeps _build between builds. Mix checks an umbrella
+                        // sibling requirement (cryptography: commons ~> 1.3) against the version
+                        // in the sibling's compiled .app, so after a version bump the previous
+                        // build's commons 1.2.0 fails `mix deps.get` with "Dependencies have
+                        // diverged" before `mix clean` ever runs. Remove only the umbrella apps'
+                        // own build output; the compiled Hex deps (argon2 NIF...) stay cached.
+                        runCommand 'for app in apps/*/; do rm -rf _build/*/lib/$(basename "$app"); done'
                         runCommand 'mix deps.get'
                         echo 'Put here build configuration commands'
                         runCommand 'mix deps.unlock --check-unused'
