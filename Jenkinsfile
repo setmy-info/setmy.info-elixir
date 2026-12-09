@@ -181,13 +181,13 @@ pipeline {
                 stage('Install') {
                     steps {
                         echo 'Preparing the software to be built. Installation commands go here.'
-                        // The workspace keeps _build between builds. Mix checks an umbrella
-                        // sibling requirement (cryptography: commons ~> 1.3) against the version
-                        // in the sibling's compiled .app, so after a version bump the previous
-                        // build's commons 1.2.0 fails `mix deps.get` with "Dependencies have
-                        // diverged" before `mix clean` ever runs. Remove only the umbrella apps'
-                        // own build output; the compiled Hex deps (argon2 NIF...) stay cached.
-                        runCommand 'for app in apps/*/; do rm -rf _build/*/lib/$(basename "$app"); done'
+                        // The workspace keeps _build between builds, and `mix clean` removes all
+                        // of it (the clean alias in mix.exs). Before `mix deps.get`: Mix checks an
+                        // umbrella sibling requirement (cryptography: commons ~> 1.3) against the
+                        // version compiled in _build, so after a version bump the previous build's
+                        // commons 1.2.0 would fail it with "Dependencies have diverged".
+                        echo 'Cleaning command, because in some cases shared directories can have previous build garbage'
+                        runCommand 'mix clean'
                         runCommand 'mix deps.get'
                         echo 'Put here build configuration commands'
                         runCommand 'mix deps.unlock --check-unused'
@@ -202,8 +202,7 @@ pipeline {
         */
         stage('Build') {
             steps {
-                echo 'Cleaning command, because in some cases shared directories can have previous build garbage'
-                runCommand 'mix clean'
+                echo 'Cleaned in the Install stage, before mix deps.get: mix clean removes the whole _build.'
 
                 echo 'Put here resource copy commands'
                 echo 'Nothing to copy: each app serves its own priv/web straight out of the app.'

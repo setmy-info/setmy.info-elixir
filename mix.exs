@@ -144,6 +144,13 @@ defmodule SetmyInfo.Elixir.MixProject do
     # that wants each step to be its own line in the build log.
     defp aliases do
         [
+            # `mix clean` removes the whole _build: every environment, every app and
+            # every compiled dependency, not only this project's own artifacts. A
+            # function rather than Mix's clean task, so it also runs where Mix could
+            # not load the dependencies - for example when _build still holds an
+            # umbrella sibling of an older version, which `mix deps.get` would refuse
+            # ("Dependencies have diverged").
+            clean: [&clean_build/1],
             # Compiles the test env - test files included - without running anything, so a
             # warning in a test file fails the build on its own line. A task rather than
             # `MIX_ENV=test mix compile` in CI: an environment prefix is Bourne-shell syntax,
@@ -255,6 +262,8 @@ defmodule SetmyInfo.Elixir.MixProject do
     end
 
     defp hex_build(_args), do: System.put_env("HEX_BUILD", "1")
+
+    defp clean_build(_args), do: File.rm_rf!(Path.join(__DIR__, "_build"))
 
     @tiers_with_tag %{"integration" => :integration, "e2e" => :e2e}
     @tier_directories ["unit" | Map.keys(@tiers_with_tag)]
