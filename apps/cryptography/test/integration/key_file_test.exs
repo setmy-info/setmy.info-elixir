@@ -1,7 +1,7 @@
 defmodule SetmyInfo.Cryptography.KeyFileTest do
     @moduledoc """
     Integration tier (ADR-0031: touches the file system): generating the
-    pepper and master key files. Every test writes into its own temporary
+    pepper, key and salt files. Every test writes into its own temporary
     directory (`@tag :tmp_dir`).
     """
 
@@ -67,16 +67,20 @@ defmodule SetmyInfo.Cryptography.KeyFileTest do
         end
     end
 
-    describe "generate_pepper_file/2 and generate_master_key_file/2" do
+    describe "generate_pepper_file/2 and generate_salt_file/2" do
         test "generate the same kind of file", %{tmp_dir: dir} do
             pepper = Path.join(dir, "pepper.bin")
             master = Path.join(dir, "master.hex")
+            salt = Path.join(dir, "salt.bin")
 
             assert {:ok, ^pepper} = Cryptography.generate_pepper_file(pepper)
-            assert {:ok, ^master} = Cryptography.generate_master_key_file(master, format: :hex)
+            assert {:ok, ^master} = Cryptography.generate_key_file(master, format: :hex)
+            assert {:ok, ^salt} = Cryptography.generate_salt_file(salt)
 
             assert byte_size(File.read!(pepper)) == 32
             assert File.read!(master) =~ ~r/\A[0-9a-f]{64}\z/
+            assert byte_size(File.read!(salt)) == 32
+            assert mode(salt) == 0o600
         end
     end
 

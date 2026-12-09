@@ -7,9 +7,9 @@ defmodule SetmyInfo.Elixir.MixProject do
 
     alias SetmyInfo.Elixir.Lifecycle
 
-    # The version of the RPMs (rpm/Makefile reads this line). The apps' own
-    # versions (their Hex packages) are kept equal to it by `smi-new-version`.
-    @version "1.2.0"
+    # The umbrella's own version is the version of the RPMs (rpm/Makefile reads
+    # this line). The apps keep their own versions, their Hex package versions.
+    @version "1.3.0"
 
     @tiers [:integration, :e2e]
     @all_tiers_args ["--include", "integration", "--include", "e2e", "--no-start"]

@@ -242,17 +242,19 @@ the helpers in `test/support/envelope.exs`.
 `random_bytes/0,1` is the main name for secure random bytes (`:crypto.strong_rand_bytes/1`); `srand/0,1`, `srand32/0`
 and `srand64/0` delegate to it. `argon2_elixir` is a C NIF: building needs a C compiler and `make`, also on the CI agent.
 
-The pepper and master keys are generated once per system into a file:
+The pepper and master keys are generated once per system into a file, and a salt the same way:
 
 ```elixir
 Cryptography.generate_pepper_file("/secure/pepper.bin")                       # 32 raw bytes (default)
-Cryptography.generate_master_key_file("/secure/master.hex", format: :hex)     # 64 lower-case hex characters
+Cryptography.generate_key_file("/secure/master.hex", format: :hex)            # 64 lower-case hex characters
+Cryptography.generate_salt_file("/secure/salt.bin")                           # 32 raw bytes (twice the minimum)
 Cryptography.generate_key_file("/secure/other.key", length: 64)               # any size, at least 16
 ```
 
-The two named functions are `generate_key_file/2`, which returns `{:ok, path}` or `{:error, reason}`. The file is
-created new with mode `0600`: an existing file is never overwritten (`{:error, :eexist}`), because replacing the pepper
-or a master key makes everything derived from it or wrapped under it unreadable. A hex file has no trailing newline:
+The two named functions are `generate_key_file/2` (`generate_master_key_file/2` of 1.2 is deprecated: use
+`generate_key_file/2`), which returns `{:ok, path}` or `{:error, reason}`. The file is created new with mode `0600`:
+an existing file is never overwritten (`{:error, :eexist}`), because replacing the pepper or a master key makes
+everything derived from it or wrapped under it unreadable. A hex file has no trailing newline:
 `Base.decode16!(File.read!(path), case: :lower)` gives the bytes back. The tests are in `test/integration/key_file_test.exs`.
 
 ## Tests
