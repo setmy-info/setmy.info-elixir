@@ -25,13 +25,15 @@ defmodule SetmyInfo.Cryptography do
     `:crypto.crypto_one_time_aead/7` are shown end to end in this app's test
     suite (`test/support/envelope.exs`, `test/unit/key_hierarchy_test.exs`).
 
-    ## Generating the pepper and a master key
+    ## Generating the pepper, a master key and a salt
 
-    `generate_pepper_file/2` and `generate_master_key_file/2` (both
-    `generate_key_file/2`) write 32 random bytes to a new file with mode
-    `0600`, as raw bytes or as lower-case hex text. Run once per system, then
-    move the file where secrets live (secrets manager, HSM, protected
-    directory); it never belongs in the database.
+    `generate_key_file/2` (a key, for example a master key),
+    `generate_pepper_file/2` and `generate_salt_file/2` write 32 random bytes
+    to a new file with mode `0600`, as raw bytes or as lower-case hex text.
+    The pepper and a master key are made once per system, then moved where
+    secrets live (secrets manager, HSM, protected directory); they never
+    belong in the database. A salt is not secret, and 32 bytes is twice the
+    16 a salt needs.
 
     ## Function names
 
@@ -96,6 +98,8 @@ defmodule SetmyInfo.Cryptography do
 
     @type key_file_option :: {:format, key_file_format()} | {:length, pos_integer()}
 
+    @type key_file_result :: {:ok, Path.t()} | {:error, File.posix() | atom()}
+
     @doc """
     Generates a random secret with `random_bytes/1` and saves it to the new
     file `path`. Returns `{:ok, path}`, or `{:error, reason}` with a
@@ -117,11 +121,10 @@ defmodule SetmyInfo.Cryptography do
     under the old one unreadable, so replacing one is left to a deliberate
     step. The directory must exist (`{:error, :enoent}` otherwise). The file
     is created with mode `0600` before the secret is written into it.
-    `generate_pepper_file/2` and `generate_master_key_file/2` are the same
+    `generate_pepper_file/2` and `generate_salt_file/2` are the same
     function under the names of what is generated.
     """
-    @spec generate_key_file(Path.t(), [key_file_option()]) ::
-            {:ok, Path.t()} | {:error, File.posix() | atom()}
+    @spec generate_key_file(Path.t(), [key_file_option()]) :: key_file_result()
     def generate_key_file(path, opts \\ []) do
         options = Keyword.validate!(opts, format: :binary, length: @default_random_bytes)
         check_length!(options[:length])
@@ -143,14 +146,17 @@ defmodule SetmyInfo.Cryptography do
     end
 
     @doc "Generates the system pepper into a new file. Same as `generate_key_file/2`."
-    @spec generate_pepper_file(Path.t(), [key_file_option()]) ::
-            {:ok, Path.t()} | {:error, File.posix() | atom()}
+    @spec generate_pepper_file(Path.t(), [key_file_option()]) :: key_file_result()
     def generate_pepper_file(path, opts \\ []), do: generate_key_file(path, opts)
 
-    @doc "Generates a master key into a new file. Same as `generate_key_file/2`."
-    @spec generate_master_key_file(Path.t(), [key_file_option()]) ::
-            {:ok, Path.t()} | {:error, File.posix() | atom()}
+    @doc false
+    @deprecated "Use generate_key_file/2"
+    @spec generate_master_key_file(Path.t(), [key_file_option()]) :: key_file_result()
     def generate_master_key_file(path, opts \\ []), do: generate_key_file(path, opts)
+
+    @doc "Generates a salt into a new file. Same as `generate_key_file/2`."
+    @spec generate_salt_file(Path.t(), [key_file_option()]) :: key_file_result()
+    def generate_salt_file(path, opts \\ []), do: generate_key_file(path, opts)
 
     defp encode_key(bytes, :binary), do: bytes
     defp encode_key(bytes, :hex), do: Base.encode16(bytes, case: :lower)
