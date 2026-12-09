@@ -252,6 +252,19 @@ kek = password |> Cryptography.password_hmac(pepper) |> Cryptography.argon2id_kd
 SetmyInfo.Commons.File.Operations.create_file("kek.bin", kek, mode: 0o600)
 ```
 
+AES-256-GCM wraps the DEK and encrypts data. `aes_256_gcm_encrypt(key, plaintext, aad)` generates a fresh random
+96-bit nonce and calls `aes_256_gcm_encrypt_with_nonce(key, nonce, plaintext, aad)`, so both are the same code; the
+nonce variant is for known answers and reproducible examples (a key must never see a nonce twice). The result is one
+binary envelope, `<<version::8, nonce::binary-12, tag::binary-16, ciphertext::binary>>`;
+`aes_256_gcm_decrypt(key, envelope, aad)` returns `{:ok, plaintext}`, or `:error` for every failure (wrong key, wrong
+`aad`, tampering, malformed input) without saying which:
+
+```elixir
+wrapped_dek_user = Cryptography.aes_256_gcm_encrypt(user_kek, dek, "dek_user_v1")
+wrapped_dek_sys = Cryptography.aes_256_gcm_encrypt(system_master_key, dek, "dek_sys_v1")
+{:ok, ^dek} = Cryptography.aes_256_gcm_decrypt(system_master_key, wrapped_dek_sys, "dek_sys_v1")
+```
+
 `random_bytes/0,1` is the main name for secure random bytes (`:crypto.strong_rand_bytes/1`); `srand/0,1`, `srand32/0`
 and `srand64/0` delegate to it. `argon2_elixir` is a C NIF: building needs a C compiler and `make`, also on the CI agent.
 

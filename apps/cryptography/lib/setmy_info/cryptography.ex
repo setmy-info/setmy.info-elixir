@@ -49,6 +49,10 @@ defmodule SetmyInfo.Cryptography do
     alias SetmyInfo.Commons.File.Operations
 
     @default_random_bytes 32
+    @aes_key_length 32
+    @gcm_nonce_length 12
+    @gcm_tag_length 16
+    @envelope_version 1
     @min_user_kek_length 16
     @min_salt_length 16
     @min_pepper_length 32
@@ -265,6 +269,94 @@ defmodule SetmyInfo.Cryptography do
     @spec user_kek(binary(), binary(), binary(), [kdf_option()]) :: binary()
     def user_kek(password, salt, pepper, opts \\ []),
         do: derive_user_kek(password, salt, pepper, opts)
+
+    @doc """
+    Encrypts `plaintext` with AES-256-GCM under the 32-byte `key`, with a
+    fresh random 96-bit nonce. Returns the envelope, one binary that holds
+    everything decrypting needs except the key and the `aad`:
+
+        <<version::8, nonce::binary-12, tag::binary-16, ciphertext::binary>>
+
+    `aad` (additional authenticated data, default `""`) is not encrypted but
+    is authenticated: decrypting with a different `aad` fails. Binding the
+    purpose and the owner (`"dek_user_v1"`, `"user:42|dek"`) stops an
+    envelope from being swapped to another user or field.
+
+        wrapped_dek = aes_256_gcm_encrypt(user_kek, dek, "dek_user_v1")
+        {:ok, ^dek} = aes_256_gcm_decrypt(user_kek, wrapped_dek, "dek_user_v1")
+
+    The same as `aes_256_gcm_encrypt_with_nonce/4` with `random_bytes(12)`:
+    GCM's security rests on a key never seeing the same nonce twice, and
+    random 96-bit nonces stay safe for about 2^32 encryptions per key.
+    Raises `ArgumentError` for a key that is not 32 bytes or a non-binary
+    input.
+    """
+    @spec aes_256_gcm_encrypt(binary(), binary(), binary()) :: binary()
+    def aes_256_gcm_encrypt(key, plaintext, aad \\ ""),
+        do: aes_256_gcm_encrypt_with_nonce(key, random_bytes(@gcm_nonce_length), plaintext, aad)
+
+    @doc """
+    `aes_256_gcm_encrypt/3` with the 12-byte `nonce` given by the caller, for
+    known-answer tests and reproducible examples. The caller must then make
+    sure a key never sees the same nonce twice: reusing one reveals the XOR
+    of the plaintexts and lets the tag be forged. Raises `ArgumentError` for
+    a key that is not 32 bytes, a nonce that is not 12 bytes or a non-binary
+    input.
+    """
+    @spec aes_256_gcm_encrypt_with_nonce(binary(), binary(), binary(), binary()) :: binary()
+    def aes_256_gcm_encrypt_with_nonce(key, nonce, plaintext, aad \\ "") do
+        check_size!(key, "key", @aes_key_length)
+        check_size!(nonce, "nonce", @gcm_nonce_length)
+        check_binary!(plaintext, "plaintext", 0)
+        check_binary!(aad, "aad", 0)
+
+        {ciphertext, tag} =
+            :crypto.crypto_one_time_aead(
+                :aes_256_gcm,
+                key,
+                nonce,
+                plaintext,
+                aad,
+                @gcm_tag_length,
+                true
+            )
+
+        <<@envelope_version, nonce::binary, tag::binary, ciphertext::binary>>
+    end
+
+    @doc """
+    Decrypts an envelope of `aes_256_gcm_encrypt/3` with the 32-byte `key`
+    and the same `aad` (default `""`). Returns `{:ok, plaintext}`, or `:error`
+    for every failure - wrong key, wrong `aad`, tampering, malformed or
+    truncated envelope - without saying which. Raises `ArgumentError` for a
+    key that is not 32 bytes or a non-binary input.
+    """
+    @spec aes_256_gcm_decrypt(binary(), binary(), binary()) :: {:ok, binary()} | :error
+    def aes_256_gcm_decrypt(key, envelope, aad \\ "") do
+        check_size!(key, "key", @aes_key_length)
+        check_binary!(envelope, "envelope", 0)
+        check_binary!(aad, "aad", 0)
+
+        case envelope do
+            <<@envelope_version, nonce::binary-size(@gcm_nonce_length),
+                tag::binary-size(@gcm_tag_length), ciphertext::binary>> ->
+                case :crypto.crypto_one_time_aead(:aes_256_gcm, key, nonce, ciphertext, aad, tag, false) do
+                    :error -> :error
+                    plaintext -> {:ok, plaintext}
+                end
+
+            _malformed ->
+                :error
+        end
+    end
+
+    defp check_size!(value, _name, size) when is_binary(value) and byte_size(value) == size, do: :ok
+
+    defp check_size!(value, name, size) when is_binary(value),
+        do: raise(ArgumentError, "#{name} must be #{size} bytes, got #{byte_size(value)}")
+
+    defp check_size!(value, name, _size),
+        do: raise(ArgumentError, "#{name} must be a binary, got: #{inspect(value)}")
 
     # 16 bytes = 128 bits, the least that is still a key; Argon2 itself would
     # go down to 4.

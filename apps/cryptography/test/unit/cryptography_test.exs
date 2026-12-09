@@ -301,4 +301,91 @@ defmodule SetmyInfo.CryptographyTest do
             end
         end
     end
+
+    describe "aes_256_gcm_encrypt_with_nonce/4 known answers (GCM spec test cases 13 and 14)" do
+        # McGrew & Viega, "The Galois/Counter Mode of Operation", AES-256 with a
+        # zero key and a zero nonce. The envelope is version, nonce, tag, ciphertext.
+        @zero_key <<0::256>>
+        @zero_nonce <<0::96>>
+
+        test "empty plaintext (test case 13)" do
+            assert <<1, @zero_nonce::binary, tag::binary-16>> =
+                     Cryptography.aes_256_gcm_encrypt_with_nonce(@zero_key, @zero_nonce, "")
+
+            assert Base.encode16(tag, case: :lower) == "530f8afbc74536b9a963b4f1c4cb738b"
+        end
+
+        test "16 zero bytes (test case 14)" do
+            assert <<1, @zero_nonce::binary, tag::binary-16, ciphertext::binary>> =
+                     Cryptography.aes_256_gcm_encrypt_with_nonce(@zero_key, @zero_nonce, <<0::128>>)
+
+            assert Base.encode16(ciphertext, case: :lower) == "cea7403d4d606b6e074ec5d3baf39d18"
+            assert Base.encode16(tag, case: :lower) == "d0d1c8a799996bf0265b98b5d48ab919"
+        end
+    end
+
+    describe "aes_256_gcm_encrypt/3 and aes_256_gcm_decrypt/3" do
+        test "round trip, with and without aad" do
+            key = Cryptography.srand32()
+
+            assert {:ok, "data"} =
+                     key
+                     |> Cryptography.aes_256_gcm_encrypt("data")
+                     |> then(&Cryptography.aes_256_gcm_decrypt(key, &1))
+
+            envelope = Cryptography.aes_256_gcm_encrypt(key, "data", "dek_user_v1")
+            assert {:ok, "data"} = Cryptography.aes_256_gcm_decrypt(key, envelope, "dek_user_v1")
+        end
+
+        test "is aes_256_gcm_encrypt_with_nonce/4 with a fresh nonce each time" do
+            key = Cryptography.srand32()
+
+            <<1, nonce::binary-12, _rest::binary>> =
+                envelope = Cryptography.aes_256_gcm_encrypt(key, "data", "aad")
+
+            assert envelope == Cryptography.aes_256_gcm_encrypt_with_nonce(key, nonce, "data", "aad")
+            refute envelope == Cryptography.aes_256_gcm_encrypt(key, "data", "aad")
+        end
+
+        test "every failure is :error: wrong key, wrong aad, tampering, malformed" do
+            key = Cryptography.srand32()
+            envelope = Cryptography.aes_256_gcm_encrypt(key, "data", "aad")
+            head_size = byte_size(envelope) - 1
+            <<head::binary-size(^head_size), last>> = envelope
+
+            assert :error = Cryptography.aes_256_gcm_decrypt(Cryptography.srand32(), envelope, "aad")
+            assert :error = Cryptography.aes_256_gcm_decrypt(key, envelope, "other")
+            assert :error = Cryptography.aes_256_gcm_decrypt(key, envelope)
+
+            assert :error =
+                     Cryptography.aes_256_gcm_decrypt(key, head <> <<Bitwise.bxor(last, 1)>>, "aad")
+
+            assert :error = Cryptography.aes_256_gcm_decrypt(key, head, "aad")
+
+            assert :error =
+                     Cryptography.aes_256_gcm_decrypt(key, <<2>> <> binary_part(envelope, 1, 28), "aad")
+
+            assert :error = Cryptography.aes_256_gcm_decrypt(key, "", "aad")
+        end
+
+        test "a wrong key or nonce size, or a non-binary input, raises" do
+            key = Cryptography.srand32()
+
+            assert_raise ArgumentError, ~r/key must be 32 bytes/, fn ->
+                Cryptography.aes_256_gcm_encrypt(Cryptography.random_bytes(16), "data")
+            end
+
+            assert_raise ArgumentError, ~r/nonce must be 12 bytes/, fn ->
+                Cryptography.aes_256_gcm_encrypt_with_nonce(key, <<0::64>>, "data")
+            end
+
+            assert_raise ArgumentError, ~r/plaintext/, fn ->
+                Cryptography.aes_256_gcm_encrypt(key, :data)
+            end
+
+            assert_raise ArgumentError, ~r/key must be/, fn ->
+                Cryptography.aes_256_gcm_decrypt("short", "x")
+            end
+        end
+    end
 end

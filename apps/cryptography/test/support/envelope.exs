@@ -1,8 +1,8 @@
 defmodule SetmyInfo.Cryptography.Test.Envelope do
     @moduledoc """
     AES-256-GCM envelope helpers for the tests: wrap a DEK with a USER_KEK,
-    and encrypt payload data with the DEK. Test code, not part of the library
-    (see the README section of this app for why it may move there).
+    and encrypt payload data with the DEK, on top of the library's
+    `aes_256_gcm_encrypt/3` and `aes_256_gcm_decrypt/3`.
 
     One format for both uses:
 
@@ -19,36 +19,15 @@ defmodule SetmyInfo.Cryptography.Test.Envelope do
       wrong aad, malformed input) and never says which.
     """
 
-    @version 1
-    @nonce_length 12
-    @tag_length 16
+    alias SetmyInfo.Cryptography
+
     @key_length 32
 
     @spec encrypt(<<_::256>>, binary(), binary()) :: binary()
-    def encrypt(key, plaintext, aad) when byte_size(key) == @key_length do
-        nonce = :crypto.strong_rand_bytes(@nonce_length)
-
-        {ciphertext, tag} =
-            :crypto.crypto_one_time_aead(:aes_256_gcm, key, nonce, plaintext, aad, @tag_length, true)
-
-        <<@version, nonce::binary, tag::binary, ciphertext::binary>>
-    end
+    def encrypt(key, plaintext, aad), do: Cryptography.aes_256_gcm_encrypt(key, plaintext, aad)
 
     @spec decrypt(<<_::256>>, binary(), binary()) :: {:ok, binary()} | :error
-    def decrypt(
-          key,
-          <<@version, nonce::binary-size(@nonce_length), tag::binary-size(@tag_length),
-              ciphertext::binary>>,
-          aad
-        )
-        when byte_size(key) == @key_length do
-        case :crypto.crypto_one_time_aead(:aes_256_gcm, key, nonce, ciphertext, aad, tag, false) do
-            :error -> :error
-            plaintext -> {:ok, plaintext}
-        end
-    end
-
-    def decrypt(_key, _malformed, _aad), do: :error
+    def decrypt(key, envelope, aad), do: Cryptography.aes_256_gcm_decrypt(key, envelope, aad)
 
     @doc "Wraps `dek` under `user_kek`, bound to `aad`."
     @spec wrap_dek(<<_::256>>, <<_::256>>, binary()) :: binary()
