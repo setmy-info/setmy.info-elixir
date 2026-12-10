@@ -1,0 +1,27 @@
+application:
+    name: example_service
+smi:
+    server:
+        port: 8141
+    datasource:
+        adapter: postgres
+        hostname: localhost
+        port: 5432
+        database: example_service
+        username: example_service
+        password: ""
+        poolSize: 10
+    migration:
+        enabled: true
+        datasource:
+            username: example_service_owner
+            password: ""
+    security:
+        jwt:
+            algorithm: HS256
+            secret: ""
+            publicKey: ""
+            issuer: ""
+            audience: ""
+            rolesClaim: roles
+            tenantClaim: tenantId

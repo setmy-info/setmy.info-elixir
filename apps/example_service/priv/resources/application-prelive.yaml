@@ -1,0 +1,10 @@
+smi:
+    datasource:
+        hostname: "${EXAMPLE_SERVICE_DB_HOSTNAME}"
+        password: "${EXAMPLE_SERVICE_DB_PASSWORD}"
+    migration:
+        datasource:
+            password: "${EXAMPLE_SERVICE_DB_OWNER_PASSWORD}"
+    security:
+        jwt:
+            secret: "${EXAMPLE_SERVICE_JWT_SECRET}"

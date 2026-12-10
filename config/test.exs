@@ -2,6 +2,12 @@ import Config
 
 config :logger, level: :warning
 
+# ExCoveralls reads coveralls.json from the current working directory, which
+# during umbrella recursion is each app's own directory. Point it at the single
+# file at the umbrella root instead of keeping five copies in sync. Only here:
+# excoveralls is a :test dependency, configuring it elsewhere warns.
+config :excoveralls, config_file: Path.expand("../coveralls.json", __DIR__)
+
 # One JUnit XML per app: `mix test` recurses with each app as the current
 # project, so the report directory is pinned to the umbrella root and the
 # app name is prepended to keep the six files apart.
@@ -40,6 +46,6 @@ config :junit_formatter,
 # collide with the release daemons the integration and e2e tiers talk to
 # (those tiers run with --no-start anyway). The daemons themselves get
 # `serve: true` for their own app from config/runtime.exs, which runs later.
-for app <- [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d] do
+for app <- [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d, :example_service] do
     config app, serve: false
 end

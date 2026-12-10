@@ -13,6 +13,6 @@ config :logger, :console,
 # starts it says so (`-<app> serve true`, src/main/sh/bin/smi-elixir-start).
 # A release of one app still serves it (config/runtime.exs).
 # App list: keep in sync with config/config.exs (see the note there).
-for app <- [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d] do
+for app <- [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d, :example_service] do
     config app, serve: false
 end

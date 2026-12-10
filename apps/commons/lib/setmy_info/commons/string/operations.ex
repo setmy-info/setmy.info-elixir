@@ -273,4 +273,95 @@ defmodule SetmyInfo.Commons.String.Operations do
             :error -> raise ArgumentError, "text is not valid UTF-8 or contains an invalid code point"
         end
     end
+
+    @doc """
+    The bytes written as hex text: `{:ok, binary}`, or `:error` for text that
+    is not hex (an odd number of digits, another character). Upper and lower
+    case are both accepted and whitespace around and inside is ignored, so a
+    key from YAML or a wrapped `xxd -p` dump decodes as it is.
+
+        iex> SetmyInfo.Commons.String.Operations.hex_to_binary("cafe00")
+        {:ok, <<0xCA, 0xFE, 0x00>>}
+
+        iex> SetmyInfo.Commons.String.Operations.hex_to_binary("CA FE\\n00")
+        {:ok, <<0xCA, 0xFE, 0x00>>}
+
+        iex> SetmyInfo.Commons.String.Operations.hex_to_binary("caf")
+        :error
+    """
+    @spec hex_to_binary(String.t()) :: {:ok, binary()} | :error
+    def hex_to_binary(text) when is_binary(text),
+        do: text |> without_whitespace() |> Base.decode16(case: :mixed)
+
+    @doc "`hex_to_binary/1` that returns the bytes, or raises `ArgumentError`."
+    @spec hex_to_binary!(String.t()) :: binary()
+    def hex_to_binary!(text), do: ok!(hex_to_binary(text), "text is not hex")
+
+    @doc """
+    The bytes written as base64 text: `{:ok, binary}`, or `:error`. Both
+    alphabets are accepted - standard (`+/`, RFC 4648 section 4, PEM, YAML
+    `!!binary`) and URL-safe (`-_`, section 5, JWT) - with or without `=`
+    padding, and whitespace (line breaks) is ignored.
+
+        iex> SetmyInfo.Commons.String.Operations.base64_to_binary("yv4A")
+        {:ok, <<0xCA, 0xFE, 0x00>>}
+
+        iex> SetmyInfo.Commons.String.Operations.base64_to_binary("-_8")
+        {:ok, <<0xFB, 0xFF>>}
+
+        iex> SetmyInfo.Commons.String.Operations.base64_to_binary("not base64!")
+        :error
+    """
+    @spec base64_to_binary(String.t()) :: {:ok, binary()} | :error
+    def base64_to_binary(text) when is_binary(text) do
+        text = without_whitespace(text)
+
+        with :error <- Base.decode64(text, padding: false) do
+            Base.url_decode64(text, padding: false)
+        end
+    end
+
+    @doc "`base64_to_binary/1` that returns the bytes, or raises `ArgumentError`."
+    @spec base64_to_binary!(String.t()) :: binary()
+    def base64_to_binary!(text), do: ok!(base64_to_binary(text), "text is not base64")
+
+    @doc """
+    Base64 text as lower case hex text of the same bytes: `{:ok, hex}` or
+    `:error`. `hex_to_binary/1` turns it into the bytes.
+
+        iex> SetmyInfo.Commons.String.Operations.base64_to_hex("yv4A")
+        {:ok, "cafe00"}
+    """
+    @spec base64_to_hex(String.t()) :: {:ok, String.t()} | :error
+    def base64_to_hex(text) do
+        with {:ok, binary} <- base64_to_binary(text), do: {:ok, binary_to_hex(binary)}
+    end
+
+    @doc "`base64_to_hex/1` that returns the hex text, or raises `ArgumentError`."
+    @spec base64_to_hex!(String.t()) :: String.t()
+    def base64_to_hex!(text), do: ok!(base64_to_hex(text), "text is not base64")
+
+    @doc """
+    The bytes as lower case hex text, the form `hex_to_binary/1` reads.
+
+        iex> SetmyInfo.Commons.String.Operations.binary_to_hex(<<0xCA, 0xFE>>)
+        "cafe"
+    """
+    @spec binary_to_hex(binary()) :: String.t()
+    def binary_to_hex(binary) when is_binary(binary), do: Base.encode16(binary, case: :lower)
+
+    @doc """
+    The bytes as standard, padded base64 text, the form `base64_to_binary/1`
+    reads.
+
+        iex> SetmyInfo.Commons.String.Operations.binary_to_base64(<<0xCA, 0xFE, 0x00>>)
+        "yv4A"
+    """
+    @spec binary_to_base64(binary()) :: String.t()
+    def binary_to_base64(binary) when is_binary(binary), do: Base.encode64(binary)
+
+    defp without_whitespace(text), do: String.replace(text, ~r/\s/u, "")
+
+    defp ok!({:ok, value}, _message), do: value
+    defp ok!(:error, message), do: raise(ArgumentError, message)
 end

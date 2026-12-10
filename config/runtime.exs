@@ -22,15 +22,27 @@ end
 # (config/test.exs).
 # App list: keep in sync with config/config.exs (see the note there).
 if release = System.get_env("RELEASE_NAME") do
-    for app <- [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d] do
+    for app <- [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d, :example_service] do
         config app, serve: Atom.to_string(app) == release
     end
+end
+
+# Logs in Spring Boot's console layout, as the Java services do: in every release
+# (each has commons) and under Mix in dev (`mix run`, `iex -S mix`) when commons is
+# compiled. Tests keep the default format; executor alone has no commons.
+if System.get_env("RELEASE_NAME") ||
+       (config_env() == :dev and Code.ensure_loaded?(SetmyInfo.Commons.Logging.Formatter)) do
+    config :logger, utc_log: true
+
+    config :logger, :default_formatter,
+        format: {SetmyInfo.Commons.Logging.Formatter, :format},
+        metadata: [:application, :mfa, :pid, :request_id]
 end
 
 # HTTP edge settings from the environment of the machine (ADR-0046). Under Mix
 # and in releases this file runs by itself; the installed apps run it from
 # smi-elixir-start. Defaults are in config/config.exs.
-endpoint_apps = [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d]
+endpoint_apps = [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d, :example_service]
 
 # Address the endpoints listen on: 127.0.0.1 unless SETMY_INFO_HTTP_BIND says
 # otherwise, "0.0.0.0" (or "::") to be reachable from other machines.

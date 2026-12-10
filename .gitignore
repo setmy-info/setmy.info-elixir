@@ -39,3 +39,5 @@ cursor.session.cmd
 /rpm/.stage
 
 apps/*/tmp/
+# SQLite databases of the local and ci profiles (example_service)
+/tmp/
