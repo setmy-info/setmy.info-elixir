@@ -14,6 +14,7 @@ defmodule SetmyInfo.Boot.Security.AuthenticationTest do
     alias SetmyInfo.Boot.Security.Jwt
     alias SetmyInfo.Boot.Security.Principal
     alias SetmyInfo.Commons.Config.Application, as: ApplicationConfig
+    alias SetmyInfo.Cryptography.Signing
 
     @app :boot_authentication_test
     @secret "authentication-test-secret-0123456789"
@@ -122,9 +123,9 @@ defmodule SetmyInfo.Boot.Security.AuthenticationTest do
 
     describe "EdDSA" do
         setup do
-            {private_key, public_key} = SetmyInfo.Cryptography.Signing.generate_key_pair()
+            {private_key, public_key} = Signing.generate_key_pair()
             app = :"boot_authentication_eddsa_#{System.unique_integer([:positive])}"
-            pem = SetmyInfo.Cryptography.Signing.public_key_to_pem(public_key)
+            pem = Signing.public_key_to_pem(public_key)
             jwt = %{"algorithm" => "EdDSA", "publicKey" => pem, "secret" => ""}
             put_jwt(app, jwt)
             %{app: app, private_key: private_key}

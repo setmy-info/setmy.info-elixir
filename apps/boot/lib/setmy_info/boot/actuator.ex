@@ -57,7 +57,7 @@ defmodule SetmyInfo.Boot.Actuator do
 
     def call(conn, _opts), do: Web.json(conn, 404, %{error: "not_found"})
 
-    @doc "The status of every check, `%{name => \"UP\" | \"DOWN\"}`."
+    @doc ~S(The status of every check, `%{name => "UP" | "DOWN"}`.)
     @spec statuses(keyword()) :: %{atom() => String.t()}
     def statuses(checks) do
         Map.new(checks, fn {name, {module, function, args}} ->

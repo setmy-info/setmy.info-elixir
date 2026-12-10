@@ -2,6 +2,7 @@ defmodule SetmyInfo.Boot.Security.JwtTest do
     use ExUnit.Case, async: true
 
     alias SetmyInfo.Boot.Security.Jwt
+    alias SetmyInfo.Cryptography.Signing
 
     @secret "unit-test-secret-0123456789abcdefghij"
     @now 1_800_000_000
@@ -116,7 +117,7 @@ defmodule SetmyInfo.Boot.Security.JwtTest do
 
     describe "EdDSA" do
         setup do
-            {private_key, public_key} = SetmyInfo.Cryptography.Signing.generate_key_pair()
+            {private_key, public_key} = Signing.generate_key_pair()
             %{private_key: private_key, public_key: public_key}
         end
 
@@ -136,13 +137,13 @@ defmodule SetmyInfo.Boot.Security.JwtTest do
 
         test "agrees with the cryptography library's tokens", keys do
             claims = %{"sub" => "alice", "exp" => System.os_time(:second) + 60}
-            token = SetmyInfo.Cryptography.Signing.jwt(claims, keys.private_key)
+            token = Signing.jwt(claims, keys.private_key)
             assert Jwt.verify(token, {:eddsa, keys.public_key}) == {:ok, claims}
         end
 
         test "refuses another key, an HS256 token and a damaged signature", keys do
             claims = %{"exp" => System.os_time(:second) + 60}
-            {_other_private, other_public} = SetmyInfo.Cryptography.Signing.generate_key_pair()
+            {_other_private, other_public} = Signing.generate_key_pair()
             token = Jwt.sign(claims, {:eddsa, keys.private_key})
             [header, payload, _signature] = String.split(token, ".")
 

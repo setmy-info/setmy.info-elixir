@@ -26,12 +26,13 @@ defmodule SetmyInfo.ExampleService.Router do
 
     import SetmyInfo.Boot.Web, only: [authorized: 3, json: 3]
 
-    require SetmyInfo.Boot.Actuator
-
     alias Plug.Conn.Status
+    alias SetmyInfo.Boot.Actuator
     alias SetmyInfo.Boot.Web
     alias SetmyInfo.ExampleService.Examples
     alias SetmyInfo.ExampleService.Examples.Example
+
+    require Actuator
 
     @readers ["user", "admin"]
     @writers ["admin"]
@@ -56,10 +57,10 @@ defmodule SetmyInfo.ExampleService.Router do
     plug(:dispatch)
 
     forward("/actuator",
-        to: SetmyInfo.Boot.Actuator,
+        to: Actuator,
         init_opts: [
             otp_app: :example_service,
-            git: SetmyInfo.Boot.Actuator.git(),
+            git: Actuator.git(),
             checks: [db: {SetmyInfo.ExampleService.Repo, :health, []}]
         ]
     )

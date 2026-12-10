@@ -47,6 +47,7 @@ defmodule SetmyInfo.Boot.Repo do
     start, before the repository is supervised; `enabled: false` skips it.
     """
 
+    alias Ecto.Adapters.SQL
     alias SetmyInfo.Boot.Configuration
 
     @datasource "smi.datasource"
@@ -184,7 +185,7 @@ defmodule SetmyInfo.Boot.Repo do
     """
     @spec health(module()) :: :ok | :error
     def health(repo) do
-        case Ecto.Adapters.SQL.query(repo, "SELECT 1", [], timeout: 5_000) do
+        case SQL.query(repo, "SELECT 1", [], timeout: 5_000) do
             {:ok, _result} -> :ok
             {:error, _error} -> :error
         end

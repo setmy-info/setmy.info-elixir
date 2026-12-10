@@ -53,11 +53,12 @@ defmodule SetmyInfo.Boot.Web do
     @spec changeset_errors(Ecto.Changeset.t()) :: %{optional(atom()) => [String.t()]}
     def changeset_errors(changeset) do
         Ecto.Changeset.traverse_errors(changeset, fn {message, values} ->
-            Enum.reduce(values, message, fn {key, value}, acc ->
-                String.replace(acc, "%{#{key}}", fn _placeholder -> text(value) end)
-            end)
+            Enum.reduce(values, message, &fill_placeholder/2)
         end)
     end
+
+    defp fill_placeholder({key, value}, message),
+        do: String.replace(message, "%{#{key}}", fn _placeholder -> text(value) end)
 
     # Values can be tuples ({:array, :string} as a cast type): only text-like
     # ones are written as they are.
