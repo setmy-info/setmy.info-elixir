@@ -31,7 +31,7 @@ end
 # (each has commons) and under Mix in dev (`mix run`, `iex -S mix`) when commons is
 # compiled. Tests keep the default format; executor alone has no commons.
 if System.get_env("RELEASE_NAME") ||
-       (config_env() == :dev and Code.ensure_loaded?(SetmyInfo.Commons.Logging.Formatter)) do
+     (config_env() == :dev and Code.ensure_loaded?(SetmyInfo.Commons.Logging.Formatter)) do
     config :logger, utc_log: true
 
     config :logger, :default_formatter,
