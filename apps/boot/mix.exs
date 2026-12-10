@@ -4,7 +4,7 @@ defmodule Boot.MixProject do
     def project do
         [
             app: :boot,
-            version: "1.6.0",
+            version: "1.8.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
