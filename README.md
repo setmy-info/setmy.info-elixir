@@ -265,6 +265,19 @@ wrapped_dek_sys = Cryptography.aes_256_gcm_encrypt(system_master_key, dek, "dek_
 {:ok, ^dek} = Cryptography.aes_256_gcm_decrypt(system_master_key, wrapped_dek_sys, "dek_sys_v1")
 ```
 
+Reading data encrypted by `smi-pki-data-encrypt` / `smi-pki-data-encrypt-dir` (DEK under the system master key with
+`"dek_sys_v1"`, data with `"data_v1"`; both AADs are options) gives the content as a binary, because it can be text or
+anything else. `binary_to_text/1` of `SetmyInfo.Commons.String.Operations` checks that it is UTF-8:
+
+```elixir
+{:ok, dek} = Cryptography.unwrap_dek(system_master_key, wrapped_dek_sys)
+{:ok, content} = Cryptography.decrypt_data(system_master_key, wrapped_dek_sys, envelope)
+{:ok, content} = Cryptography.decrypt_data_file("hello.txt.enc", system_master_key, wrapped_dek_sys)
+{:ok, text} = SetmyInfo.Commons.String.Operations.binary_to_text(content)   # :error for non-UTF-8
+{:ok, bytes} = SetmyInfo.Commons.String.Operations.text_to_binary(text)     # the reverse, also charlists/chardata
+text = SetmyInfo.Commons.String.Operations.binary_to_text!(content)          # ! variants: the value, or ArgumentError
+```
+
 `random_bytes/0,1` is the main name for secure random bytes (`:crypto.strong_rand_bytes/1`); `srand/0,1`, `srand32/0`
 and `srand64/0` delegate to it. `argon2_elixir` is a C NIF: building needs a C compiler and `make`, also on the CI agent.
 

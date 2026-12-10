@@ -202,4 +202,70 @@ defmodule SetmyInfo.Commons.String.OperationsTest do
             assert Operations.nil_to_default("value", "X") == "value"
         end
     end
+
+    describe "binary_to_text/1" do
+        test "returns valid UTF-8 as it is" do
+            assert Operations.binary_to_text("Hello World!\n") == {:ok, "Hello World!\n"}
+            assert Operations.binary_to_text("Tšau, ÕÄÖÜ €") == {:ok, "Tšau, ÕÄÖÜ €"}
+            assert Operations.binary_to_text("") == {:ok, ""}
+        end
+
+        test "removes one leading byte order mark" do
+            assert Operations.binary_to_text(<<0xEF, 0xBB, 0xBF, "Tere">>) == {:ok, "Tere"}
+            assert Operations.binary_to_text(<<0xEF, 0xBB, 0xBF>>) == {:ok, ""}
+        end
+
+        test "returns :error for binary content and other encodings" do
+            assert Operations.binary_to_text(<<0xFF, 0xFE, ?a, 0>>) == :error
+            assert Operations.binary_to_text(<<0x80>>) == :error
+            # Latin-1 "õ"
+            assert Operations.binary_to_text(<<0xF5>>) == :error
+        end
+    end
+
+    describe "text_to_binary/1" do
+        test "returns a string as it is" do
+            assert Operations.text_to_binary("Hello World!\n") == {:ok, "Hello World!\n"}
+            assert Operations.text_to_binary("Tšau, ÕÄÖÜ €") == {:ok, "Tšau, ÕÄÖÜ €"}
+            assert Operations.text_to_binary("") == {:ok, ""}
+        end
+
+        test "encodes charlists and nested chardata as UTF-8" do
+            assert Operations.text_to_binary(~c"ÕÄÖÜ €") == {:ok, "ÕÄÖÜ €"}
+            assert Operations.text_to_binary(["Tere, ", ~c"maailm", [?!]]) == {:ok, "Tere, maailm!"}
+            assert Operations.text_to_binary([]) == {:ok, ""}
+        end
+
+        test "returns :error for invalid UTF-8 and code points that are not characters" do
+            assert Operations.text_to_binary(<<0xFF>>) == :error
+            assert Operations.text_to_binary(["ok", <<0x80>>]) == :error
+            assert Operations.text_to_binary([0xD800]) == :error
+            assert Operations.text_to_binary([0x110000]) == :error
+            assert Operations.text_to_binary([:atom]) == :error
+        end
+
+        test "binary_to_text/1 gives the text back" do
+            for text <- ["Hello World!\n", "Tšau €", ""] do
+                {:ok, binary} = Operations.text_to_binary(text)
+                assert Operations.binary_to_text(binary) == {:ok, text}
+            end
+        end
+    end
+
+    describe "binary_to_text!/1 and text_to_binary!/1" do
+        test "return the value itself" do
+            assert Operations.binary_to_text!(<<0xEF, 0xBB, 0xBF, "Tšau">>) == "Tšau"
+            assert Operations.text_to_binary!(["Tere, ", ~c"maailm"]) == "Tere, maailm"
+            assert "Tšau €" |> Operations.text_to_binary!() |> Operations.binary_to_text!() == "Tšau €"
+        end
+
+        test "raise ArgumentError where the plain variants return :error" do
+            assert_raise ArgumentError, "binary is not valid UTF-8 text", fn ->
+                Operations.binary_to_text!(<<0xFF, 0xFE>>)
+            end
+
+            assert_raise ArgumentError, ~r/not valid UTF-8/, fn -> Operations.text_to_binary!(<<0x80>>) end
+            assert_raise ArgumentError, fn -> Operations.text_to_binary!([0xD800]) end
+        end
+    end
 end
