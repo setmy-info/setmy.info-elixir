@@ -26,8 +26,8 @@ no workspace-linking problem to solve the way npm/`pip` had to.
   (see "Running external commands" below). A library with no dependencies beyond the standard library.
 - `cryptography` (Hex `setmy_info_cryptography`) — **not a demo app**: key hierarchy helpers, secure random bytes and
   `USER_KEK` derivation with Argon2id (see "Key hierarchy" below). Not named `crypto`: that is OTP's own application.
-- `boot` (Hex `setmy_info_boot`, not published yet) — **not a demo app**: the Spring Boot style starter of services
-  (see "Services" below). A library: no supervision tree, no port.
+- `boot` (Hex `setmy_info_boot`, not published yet) — **not a demo app**: the Spring Boot style starter of services (see
+  "Services" below). A library: no supervision tree, no port.
 - `example_service` — **not a demo app**: a full stack REST and GraphQL service on `boot`, and the template of new
   services (see "Services" below). Port `8141` (`smi.server.port`), in the Erlang/Elixir block 8140–8149 of hosts-ports.
 - `demo_module_a` (Hex `setmy_info_demo_module_a`) — base app, depends only on `commons`
@@ -314,19 +314,19 @@ A Spring Boot like start for REST and GraphQL services on `Plug` (ADR-0046: no P
 service shares; `example_service` uses all of it, from HTTP down to the database, and is what a new service is copied
 from.
 
-| Spring Boot                                   | Here                                                                         |
-|-----------------------------------------------|------------------------------------------------------------------------------|
-| `application.yaml`, `application-<profile>.yaml` | `priv/resources/` of the app, `SetmyInfo.Boot.Configuration`              |
-| `spring.profiles.active`                      | `SMI_PROFILES` / `--smi-profiles`, `local` by default (ADR-0042 names only)  |
-| `${ENV}` in yaml                              | `${NAME}` placeholders, resolved from the environment                        |
-| `SERVER_PORT`, `--server.port`                | `SMI_SERVER_PORT`, `--smi-server-port` (any existing key under `smi`)        |
-| `spring.datasource.*`                         | `smi.datasource.*`: PostgreSQL, or SQLite where Spring Boot would use H2     |
-| `spring.liquibase.*` (own user)               | `smi.migration.datasource.*`, Ecto migrations in `priv/repo/migrations`      |
-| `@RestController`                             | `Plug.Router` routes, `SetmyInfo.Boot.Web` helpers                           |
-| `spring-graphql`                              | Absinthe at `/graphql`, complexity limited                                   |
-| Spring Security resource server (JWT)         | `SetmyInfo.Boot.Security.Authentication`, `Principal.authorize/2`            |
-| Actuator `health`, `liveness`, `readiness`, `info` | `/actuator/...`, `SetmyInfo.Boot.Actuator`, public, `info` with git      |
-| logback console layout                        | `SetmyInfo.Commons.Logging.Formatter`, in every release (`config/runtime.exs`) |
+| Spring Boot                                        | Here                                                                           |
+|----------------------------------------------------|--------------------------------------------------------------------------------|
+| `application.yaml`, `application-<profile>.yaml`   | `priv/resources/` of the app, `SetmyInfo.Boot.Configuration`                   |
+| `spring.profiles.active`                           | `SMI_PROFILES` / `--smi-profiles`, `local` by default (ADR-0042 names only)    |
+| `${ENV}` in yaml                                   | `${NAME}` placeholders, resolved from the environment                          |
+| `SERVER_PORT`, `--server.port`                     | `SMI_SERVER_PORT`, `--smi-server-port` (any existing key under `smi`)          |
+| `spring.datasource.*`                              | `smi.datasource.*`: PostgreSQL, or SQLite where Spring Boot would use H2       |
+| `spring.liquibase.*` (own user)                    | `smi.migration.datasource.*`, Ecto migrations in `priv/repo/migrations`        |
+| `@RestController`                                  | `Plug.Router` routes, `SetmyInfo.Boot.Web` helpers                             |
+| `spring-graphql`                                   | Absinthe at `/graphql`, complexity limited                                     |
+| Spring Security resource server (JWT)              | `SetmyInfo.Boot.Security.Authentication`, `Principal.authorize/2`              |
+| Actuator `health`, `liveness`, `readiness`, `info` | `/actuator/...`, `SetmyInfo.Boot.Actuator`, public, `info` with git            |
+| logback console layout                             | `SetmyInfo.Commons.Logging.Formatter`, in every release (`config/runtime.exs`) |
 
 Profiles of `example_service`: `local` and `ci` use SQLite (`tmp/example_service-<profile>.db`, relative to the working
 directory) and a fixed development JWT secret; `dev`, `test`, `prelive` and `live` use PostgreSQL, with the machine
@@ -376,16 +376,16 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 
 Start it with `mix run --no-halt` (or `iex -S mix`). Public, open in a browser or with curl:
 
-| URL                                                   | Answer                                              |
-|-------------------------------------------------------|-----------------------------------------------------|
-| http://127.0.0.1:8141/actuator/health                 | `UP` with the `db` component, 503 `DOWN` without DB |
-| http://127.0.0.1:8141/actuator/health/liveness        | `{"status":"UP"}`                                   |
-| http://127.0.0.1:8141/actuator/health/readiness       | as `health`                                         |
-| http://127.0.0.1:8141/actuator/info                   | name, version, git branch and commit, profiles      |
-| http://127.0.0.1:8141/api/public/hello                | `{"message":"Hello, World!"}`                       |
-| http://127.0.0.1:8141/api/public/hello?name=Imre      | `{"message":"Hello, Imre!"}`                        |
-| http://127.0.0.1:8141/nothing                         | 404 `{"error":"not_found"}`                         |
-| http://127.0.0.1:8141/api/examples                    | 401 without a token                                 |
+| URL                                              | Answer                                              |
+|--------------------------------------------------|-----------------------------------------------------|
+| http://127.0.0.1:8141/actuator/health            | `UP` with the `db` component, 503 `DOWN` without DB |
+| http://127.0.0.1:8141/actuator/health/liveness   | `{"status":"UP"}`                                   |
+| http://127.0.0.1:8141/actuator/health/readiness  | as `health`                                         |
+| http://127.0.0.1:8141/actuator/info              | name, version, git branch and commit, profiles      |
+| http://127.0.0.1:8141/api/public/hello           | `{"message":"Hello, World!"}`                       |
+| http://127.0.0.1:8141/api/public/hello?name=Imre | `{"message":"Hello, Imre!"}`                        |
+| http://127.0.0.1:8141/nothing                    | 404 `{"error":"not_found"}`                         |
+| http://127.0.0.1:8141/api/examples               | 401 without a token                                 |
 
 With a token. `local` verifies HS256 with the development secret of `application-local.yaml`; the token is made in
 the same checkout (it expires in an hour):
@@ -445,7 +445,8 @@ curl -H "$JSON" -d '{"query": "{ examples { id } }"}' $B/graphql                
 Another profile or port: `SMI_PROFILES=dev`, `SMI_SERVER_PORT=8142` (the next free port of the Elixir block).
 
 A new service: copy `apps/example_service` to `apps/<name>`, rename the app, the modules and the
-`EXAMPLE_SERVICE_*` placeholders, give it the next free port of the Erlang/Elixir block 8140–8149 (hosts-ports; 8140 serves folders, 8141 is example_service), and add
+`EXAMPLE_SERVICE_*` placeholders, give it the next free port of the Erlang/Elixir block 8140–8149 (hosts-ports; 8140
+serves folders, 8141 is example_service), and add
 it where the umbrella lists the deployable apps (`mix.exs` `@deployable_apps`, `config/config.exs`, `config/test.exs`,
 `config/live.exs`, `config/runtime.exs`). Its tests follow the three tiers: unit in memory (`Plug.Test`), integration
 with the whole service in the test VM on its own port and SQLite file, e2e against its release daemon.
