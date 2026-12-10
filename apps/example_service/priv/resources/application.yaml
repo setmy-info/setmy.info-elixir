@@ -16,6 +16,11 @@ smi:
         datasource:
             username: example_service_owner
             password: ""
+    apiDocs:
+        enabled: false
+    graphql:
+        graphiql:
+            enabled: false
     security:
         jwt:
             algorithm: HS256

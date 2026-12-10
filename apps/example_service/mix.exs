@@ -4,7 +4,7 @@ defmodule ExampleService.MixProject do
     def project do
         [
             app: :example_service,
-            version: "1.6.0",
+            version: "1.7.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
@@ -33,7 +33,7 @@ defmodule ExampleService.MixProject do
             name: "setmy_info_example_service",
             licenses: ["MIT"],
             links: %{"GitHub" => "https://github.com/setmy-info/setmy.info-elixir"},
-            files: ["lib", "priv/resources", "priv/repo", "mix.exs", ".formatter.exs"]
+            files: ["lib", "priv/resources", "priv/repo", "priv/static", "mix.exs", ".formatter.exs"]
         ]
     end
 
@@ -59,7 +59,7 @@ defmodule ExampleService.MixProject do
     # by `mix package`), see "Why HEX_BUILD" in the umbrella README.
     defp sibling(app, hex_package) do
         if System.get_env("HEX_BUILD") not in [nil, ""],
-            do: {app, "~> 1.6", in_umbrella: true, hex: hex_package},
-            else: {app, "~> 1.6", in_umbrella: true}
+            do: {app, "~> 1.7", in_umbrella: true, hex: hex_package},
+            else: {app, "~> 1.7", in_umbrella: true}
     end
 end

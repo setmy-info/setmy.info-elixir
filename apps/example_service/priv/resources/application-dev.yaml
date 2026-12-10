@@ -5,6 +5,11 @@ smi:
     migration:
         datasource:
             password: "${EXAMPLE_SERVICE_DB_OWNER_PASSWORD}"
+    apiDocs:
+        enabled: true
+    graphql:
+        graphiql:
+            enabled: true
     security:
         jwt:
             secret: "${EXAMPLE_SERVICE_JWT_SECRET}"

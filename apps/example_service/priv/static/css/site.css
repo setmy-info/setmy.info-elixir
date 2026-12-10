@@ -1,0 +1,57 @@
+body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+    color: #1f2328;
+    background: #f6f8fa;
+}
+
+main {
+    max-width: 40rem;
+    margin: 2rem auto;
+    padding: 1.5rem 2rem;
+    background: #fff;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+}
+
+form {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 1rem 0;
+}
+
+input {
+    flex: 1;
+    padding: 0.4rem;
+}
+
+button {
+    padding: 0.4rem 0.8rem;
+    cursor: pointer;
+}
+
+.answer {
+    min-height: 1.5em;
+    font-weight: 600;
+}
+
+.answer.error {
+    color: #cf222e;
+}
+
+.links {
+    padding-left: 1.2rem;
+}
+
+table {
+    border-collapse: collapse;
+}
+
+td,
+th {
+    padding: 0.2rem 0.6rem;
+    border: 1px solid #d0d7de;
+    text-align: left;
+}

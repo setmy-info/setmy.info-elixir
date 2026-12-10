@@ -6,11 +6,14 @@ defmodule SetmyInfo.ExampleService.Router do
     |--------|----------------------|----------------|-----------------------------------------|
     | GET    | `/actuator/health`   | public         | `{"status": "UP", ...}`, see `SetmyInfo.Boot.Actuator` |
     | GET    | `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info` | public | probes, build info |
+    | GET    | `/`, `/index.html`, `/css/*`, `/js/*` | public | the static example page, `priv/static` |
+    | GET    | `/greeting?name=`    | public         | the server-side (EEx) example page, escaped |
     | GET    | `/api/public/hello`  | public         | `{"message": "Hello, <name>!"}`, `?name=` optional |
     | GET    | `/api/examples`      | `user`/`admin` | the tenant's examples                   |
     | GET    | `/api/examples/:id`  | `user`/`admin` | one example, 404 when not the tenant's  |
     | POST   | `/api/examples`      | `admin`        | 201 and the example, 422 when invalid   |
     | POST   | `/graphql`           | per field      | GraphQL, see `SetmyInfo.ExampleService.GraphQL.Schema` |
+    | GET    | `/v3/api-docs`, `/swagger-ui.html`, `/graphiql` | public, when switched on | OpenAPI, Swagger UI, GraphQL Playground, see `SetmyInfo.Boot.ApiDocs` |
 
     Every other caller is identified by a JWT bearer token
     (`SetmyInfo.Boot.Security.Authentication`): its roles allow the call, its
@@ -28,11 +31,23 @@ defmodule SetmyInfo.ExampleService.Router do
 
     alias Plug.Conn.Status
     alias SetmyInfo.Boot.Actuator
+    alias SetmyInfo.Boot.ApiDocs
+    alias SetmyInfo.Boot.Configuration
+    alias SetmyInfo.Boot.Html
     alias SetmyInfo.Boot.Web
     alias SetmyInfo.ExampleService.Examples
     alias SetmyInfo.ExampleService.Examples.Example
+    alias SetmyInfo.ExampleService.OpenApi
+    alias SetmyInfo.ExampleService.Pages
 
     require Actuator
+
+    @graphiql Absinthe.Plug.GraphiQL.init(
+                schema: SetmyInfo.ExampleService.GraphQL.Schema,
+                json_codec: SetmyInfo.Boot.Json,
+                interface: :playground,
+                default_url: "/graphql"
+              )
 
     @readers ["user", "admin"]
     @writers ["admin"]
@@ -42,6 +57,14 @@ defmodule SetmyInfo.ExampleService.Router do
     plug(Plug.Logger)
     # ADR-0046 security headers on every response, the errors included.
     plug(SetmyInfo.Commons.Web.SecurityHeaders)
+    # The static example page; public, before authentication, with the pages' strict CSP.
+    plug(Plug.Static,
+        at: "/",
+        from: {:example_service, "priv/static"},
+        only: ~w(index.html css js),
+        headers: %{"content-security-policy" => Html.content_security_policy()}
+    )
+
     # Before the body is read: a request with a bad token is refused unread.
     plug(SetmyInfo.Boot.Security.Authentication, otp_app: :example_service)
     # ADR-0046: an explicit body size limit; JSON only, decoded by the stdlib.
@@ -64,6 +87,33 @@ defmodule SetmyInfo.ExampleService.Router do
             checks: [db: {SetmyInfo.ExampleService.Repo, :health, []}]
         ]
     )
+
+    get "/" do
+        conn |> put_resp_header("location", "/index.html") |> send_resp(302, "")
+    end
+
+    get "/greeting" do
+        profiles = Configuration.loaded!(:example_service).profiles_list || []
+
+        Html.send(
+            conn,
+            200,
+            Pages.greeting_page(Pages.greeting_assigns(conn.query_params["name"], profiles))
+        )
+    end
+
+    get "/v3/api-docs" do
+        ApiDocs.open_api(conn, :example_service, OpenApi.spec())
+    end
+
+    get "/swagger-ui.html" do
+        ApiDocs.swagger_ui(conn, :example_service)
+    end
+
+    # The page only: its queries go to /graphql, with the token set in its HTTP HEADERS.
+    get "/graphiql" do
+        ApiDocs.graphiql(conn, :example_service, @graphiql)
+    end
 
     # Without a token: a plain request and response.
     get "/api/public/hello" do

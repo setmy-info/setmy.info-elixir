@@ -111,4 +111,95 @@ defmodule SetmyInfo.ExampleService.RouterTest do
             assert [%{"message" => "no_tenant"}] = body(conn)["errors"]
         end
     end
+
+    describe "API docs" do
+        setup do
+            on = %{
+                "apiDocs" => %{"enabled" => true},
+                "graphql" => %{"graphiql" => %{"enabled" => true}}
+            }
+
+            previous = Configuration.loaded!(:example_service)
+            smi = Map.merge(previous.merged_configuration["smi"], on)
+            Configuration.put(:example_service, %{previous | merged_configuration: %{"smi" => smi}})
+            on_exit(fn -> Configuration.put(:example_service, previous) end)
+        end
+
+        test "OpenAPI documents every REST route, Swagger UI and GraphQL Playground are pages" do
+            conn = call(:get, "/v3/api-docs")
+            assert conn.status == 200
+            spec = body(conn)
+            assert spec["openapi"] == "3.1.0"
+
+            assert Map.keys(spec["paths"]) |> Enum.sort() == [
+                     "/actuator/health",
+                     "/actuator/health/liveness",
+                     "/actuator/health/readiness",
+                     "/actuator/info",
+                     "/api/examples",
+                     "/api/examples/{id}",
+                     "/api/public/hello"
+                   ]
+
+            assert call(:get, "/swagger-ui.html").resp_body =~ "swagger-ui-bundle.js"
+
+            conn =
+                :get
+                |> conn("/graphiql")
+                |> put_req_header("accept", "text/html")
+                |> Router.call(Router.init([]))
+
+            assert conn.status == 200
+            assert conn.resp_body =~ "GraphQL Playground"
+        end
+    end
+
+    test "API docs are 404 when switched off" do
+        for path <- ["/v3/api-docs", "/swagger-ui.html", "/graphiql"],
+            do: assert(call(:get, path).status == 404)
+    end
+
+    describe "pages" do
+        test "the static page, its CSS and JavaScript, with the strict CSP; / redirects to it" do
+            conn = call(:get, "/index.html")
+            assert conn.status == 200
+            assert conn.resp_body =~ ~s(<script src="/js/app.js" defer></script>)
+            assert [csp] = get_resp_header(conn, "content-security-policy")
+            assert csp =~ "script-src 'self'"
+
+            assert call(:get, "/css/site.css").status == 200
+            assert call(:get, "/js/app.js").resp_body =~ "textContent"
+
+            conn = call(:get, "/")
+            assert conn.status == 302
+            assert get_resp_header(conn, "location") == ["/index.html"]
+        end
+
+        test "files outside the listed ones are not served" do
+            assert call(:get, "/../mix.exs").status in [400, 404]
+            assert call(:get, "/favicon.ico").status == 404
+        end
+
+        test "the template page writes a script name as text everywhere" do
+            name = URI.encode_www_form(~s|<script>alert("x")</script>"autofocus onfocus="alert(1)|)
+            conn = call(:get, "/greeting?name=" <> name)
+
+            assert conn.status == 200
+            assert ["text/html" <> _charset] = get_resp_header(conn, "content-type")
+            assert [_csp] = get_resp_header(conn, "content-security-policy")
+            refute conn.resp_body =~ "<script>alert"
+            refute conn.resp_body =~ ~s|"autofocus onfocus="|
+            assert conn.resp_body =~ "<h1>Hello, &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;"
+
+            assert conn.resp_body =~
+                     ~s|value="&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;&quot;autofocus|
+
+            assert conn.resp_body =~ "<li>&lt;</li>"
+        end
+
+        test "the template page without a name greets the World" do
+            assert call(:get, "/greeting").resp_body =~ "<h1>Hello, World!</h1>"
+            assert call(:get, "/greeting?name[]=x").resp_body =~ "<h1>Hello, World!</h1>"
+        end
+    end
 end

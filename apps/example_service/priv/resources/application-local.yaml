@@ -3,6 +3,11 @@ smi:
         adapter: sqlite3
         database: tmp/example_service-local.db
         poolSize: 5
+    apiDocs:
+        enabled: true
+    graphql:
+        graphiql:
+            enabled: true
     security:
         jwt:
             secret: local-development-only-secret-0123456789

@@ -324,6 +324,10 @@ from.
 | `spring.liquibase.*` (own user)                    | `smi.migration.datasource.*`, Ecto migrations in `priv/repo/migrations`        |
 | `@RestController`                                  | `Plug.Router` routes, `SetmyInfo.Boot.Web` helpers                             |
 | `spring-graphql`                                   | Absinthe at `/graphql`, complexity limited                                     |
+| springdoc `/v3/api-docs`, `/swagger-ui.html`       | the same paths, `smi.apiDocs.enabled`, `SetmyInfo.Boot.ApiDocs` |
+| `spring.graphql.graphiql.enabled`                  | `/graphiql` (GraphQL Playground), `smi.graphql.graphiql.enabled` |
+| `src/main/resources/static`                        | `priv/static`, `Plug.Static` with an `only:` allowlist |
+| Thymeleaf templates (escaped `th:text`)            | EEx templates with the escaping engine of `SetmyInfo.Boot.Html` |
 | Spring Security resource server (JWT)              | `SetmyInfo.Boot.Security.Authentication`, `Principal.authorize/2`              |
 | Actuator `health`, `liveness`, `readiness`, `info` | `/actuator/...`, `SetmyInfo.Boot.Actuator`, public, `info` with git            |
 | logback console layout                             | `SetmyInfo.Commons.Logging.Formatter`, in every release (`config/runtime.exs`) |
@@ -384,6 +388,13 @@ Start it with `mix run --no-halt` (or `iex -S mix`). Public, open in a browser o
 | http://127.0.0.1:8141/actuator/info              | name, version, git branch and commit, profiles      |
 | http://127.0.0.1:8141/api/public/hello           | `{"message":"Hello, World!"}`                       |
 | http://127.0.0.1:8141/api/public/hello?name=Imre | `{"message":"Hello, Imre!"}`                        |
+| http://127.0.0.1:8141/swagger-ui.html            | Swagger UI: Authorize with the token, then try out |
+| http://127.0.0.1:8141/v3/api-docs                | the OpenAPI 3.1 document |
+| http://127.0.0.1:8141/graphiql                   | GraphQL Playground, HTTP HEADERS `{"Authorization": "Bearer <token>"}` |
+| http://127.0.0.1:8141/                           | 302 to the static page |
+| http://127.0.0.1:8141/index.html                 | static example page (HTML, `css/site.css`, `js/app.js`) |
+| http://127.0.0.1:8141/greeting?name=Imre         | server-side EEx template page |
+| http://127.0.0.1:8141/greeting?name=%3Cscript%3Ealert(1)%3C%2Fscript%3E | XSS try: the script is shown as text, never run |
 | http://127.0.0.1:8141/nothing                    | 404 `{"error":"not_found"}`                         |
 | http://127.0.0.1:8141/api/examples               | 401 without a token                                 |
 
@@ -401,7 +412,9 @@ Or EdDSA, with the setmy-info-scripts tools and the service started with the pub
 ```sh
 smi-pki-generate-signing-keys jwt.priv.bin jwt.pub.bin
 smi-pki-signing-public-pem jwt.pub.bin jwt.pub.pem
+#smi-pki-signing-private-pem jwt.priv.bin jwt.priv.pem
 SMI_SECURITY_JWT_ALGORITHM=EdDSA SMI_SECURITY_JWT_PUBLIC_KEY="$(cat jwt.pub.pem)" mix run --no-halt
+# Create tokens for accessing API
 TOKEN=$(smi-jwt-create --key jwt.priv.bin --expires 100y --sub me --roles admin --tenant t1)
 USER_TOKEN=$(smi-jwt-create --key jwt.priv.bin --expires 1d --sub you --roles user --tenant t1)
 NO_TENANT=$(smi-jwt-create --key jwt.priv.bin --expires 1d --sub me --roles admin)
@@ -441,6 +454,14 @@ curl -H "Authorization: Bearer $USER_TOKEN" -H "$JSON" \
      -d '{"query": "mutation { createExample(text: \"x\") { id } }"}' $B/graphql     # errors: forbidden
 curl -H "$JSON" -d '{"query": "{ examples { id } }"}' $B/graphql                         # errors: unauthenticated
 ```
+
+The static page and the template page send a strict Content-Security-Policy (only the service's own scripts, styles
+and images, no inline scripts). In templates every `<%= %>` is HTML-escaped: input is always text, in element text and
+quoted attributes alike; never put input into `href`, `src`, `<script>` or `style`. ADR-0046 has the rows for both.
+
+Swagger UI, `/v3/api-docs` and `/graphiql` are on in the `local` and `dev` profiles only, 404 elsewhere; switch them
+with `SMI_API_DOCS_ENABLED` and `SMI_GRAPHQL_GRAPHIQL_ENABLED`. The pages load their scripts from the jsdelivr CDN,
+so the browser needs the internet.
 
 Another profile or port: `SMI_PROFILES=dev`, `SMI_SERVER_PORT=8142` (the next free port of the Elixir block).
 

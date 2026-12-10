@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hello, <%= @name %> - example_service</title>
+    <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<main>
+    <h1>Hello, <%= @name %>!</h1>
+    <p>A server-side page: an EEx template, every value HTML-escaped by <code>SetmyInfo.Boot.Html</code>.</p>
+
+    <form action="/greeting" method="get">
+        <label for="name">Name</label>
+        <input id="name" name="name" maxlength="100" value="<%= @name %>">
+        <button type="submit">Again</button>
+    </form>
+
+    <table>
+        <tr><th>Profiles</th><td><%= Enum.join(@profiles, ", ") %></td></tr>
+        <tr><th>Version</th><td><%= @version %></td></tr>
+        <tr><th>Rendered at</th><td><%= @now %></td></tr>
+    </table>
+
+    <%= if @letters != [] do %>
+    <p>The name, character by character:</p>
+    <ul>
+        <%= for letter <- @letters do %><li><%= letter %></li><% end %>
+    </ul>
+    <% end %>
+
+    <p><a href="/index.html">Back to the static page</a></p>
+</main>
+</body>
+</html>

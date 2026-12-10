@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>example_service</title>
+    <link rel="stylesheet" href="/css/site.css">
+    <script src="/js/app.js" defer></script>
+</head>
+<body>
+<main>
+    <h1>example_service</h1>
+    <p>A static page: HTML, CSS and JavaScript from <code>priv/static</code>, served by <code>Plug.Static</code>.</p>
+
+    <form id="hello-form">
+        <label for="name">Name</label>
+        <input id="name" name="name" maxlength="100" autocomplete="off" placeholder="World">
+        <button type="submit">Ask /api/public/hello</button>
+    </form>
+    <p id="answer" class="answer" aria-live="polite"></p>
+
+    <form action="/greeting" method="get">
+        <label for="greeting-name">Name</label>
+        <input id="greeting-name" name="name" maxlength="100" value="&lt;script&gt;alert(1)&lt;/script&gt;">
+        <button type="submit">Open the template page</button>
+    </form>
+
+    <ul class="links">
+        <li><a href="/actuator/health">/actuator/health</a></li>
+        <li><a href="/actuator/info">/actuator/info</a></li>
+        <li><a href="/swagger-ui.html">/swagger-ui.html</a></li>
+        <li><a href="/graphiql">/graphiql</a></li>
+    </ul>
+</main>
+</body>
+</html>
