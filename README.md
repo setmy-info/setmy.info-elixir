@@ -26,6 +26,10 @@ no workspace-linking problem to solve the way npm/`pip` had to.
   (see "Running external commands" below). A library with no dependencies beyond the standard library.
 - `cryptography` (Hex `setmy_info_cryptography`) — **not a demo app**: key hierarchy helpers, secure random bytes and
   `USER_KEK` derivation with Argon2id (see "Key hierarchy" below). Not named `crypto`: that is OTP's own application.
+- `boot` (Hex `setmy_info_boot`, not published yet) — **not a demo app**: the Spring Boot style starter of services
+  (see "Services" below). A library: no supervision tree, no port.
+- `example_service` — **not a demo app**: a full stack REST and GraphQL service on `boot`, and the template of new
+  services (see "Services" below). Port `8141` (`smi.server.port`), in the Erlang/Elixir block 8140–8149 of hosts-ports.
 - `demo_module_a` (Hex `setmy_info_demo_module_a`) — base app, depends only on `commons`
 - `demo_module_b` (Hex `setmy_info_demo_module_b`) — the typed worked example: full `@spec` coverage
 - `demo_module_c` (Hex `setmy_info_demo_module_c`) — depends on `a` and `b`; typed and untyped code side by side
@@ -303,6 +307,148 @@ an existing file is never overwritten (`{:error, :eexist}`), because replacing t
 everything derived from it or wrapped under it unreadable. A hex file has no trailing newline:
 `Base.decode16!(File.read!(path), case: :lower)` gives the bytes back. The tests are in
 `test/integration/key_file_test.exs`.
+
+## Services (`boot` / `example_service`)
+
+A Spring Boot like start for REST and GraphQL services on `Plug` (ADR-0046: no Phoenix). `boot` is the part every
+service shares; `example_service` uses all of it, from HTTP down to the database, and is what a new service is copied
+from.
+
+| Spring Boot                                   | Here                                                                         |
+|-----------------------------------------------|------------------------------------------------------------------------------|
+| `application.yaml`, `application-<profile>.yaml` | `priv/resources/` of the app, `SetmyInfo.Boot.Configuration`              |
+| `spring.profiles.active`                      | `SMI_PROFILES` / `--smi-profiles`, `local` by default (ADR-0042 names only)  |
+| `${ENV}` in yaml                              | `${NAME}` placeholders, resolved from the environment                        |
+| `SERVER_PORT`, `--server.port`                | `SMI_SERVER_PORT`, `--smi-server-port` (any existing key under `smi`)        |
+| `spring.datasource.*`                         | `smi.datasource.*`: PostgreSQL, or SQLite where Spring Boot would use H2     |
+| `spring.liquibase.*` (own user)               | `smi.migration.datasource.*`, Ecto migrations in `priv/repo/migrations`      |
+| `@RestController`                             | `Plug.Router` routes, `SetmyInfo.Boot.Web` helpers                           |
+| `spring-graphql`                              | Absinthe at `/graphql`, complexity limited                                   |
+| Spring Security resource server (JWT)         | `SetmyInfo.Boot.Security.Authentication`, `Principal.authorize/2`            |
+| Actuator `health`, `liveness`, `readiness`, `info` | `/actuator/...`, `SetmyInfo.Boot.Actuator`, public, `info` with git      |
+| logback console layout                        | `SetmyInfo.Commons.Logging.Formatter`, in every release (`config/runtime.exs`) |
+
+Profiles of `example_service`: `local` and `ci` use SQLite (`tmp/example_service-<profile>.db`, relative to the working
+directory) and a fixed development JWT secret; `dev`, `test`, `prelive` and `live` use PostgreSQL, with the machine
+specific values as placeholders: `EXAMPLE_SERVICE_DB_HOSTNAME`, `EXAMPLE_SERVICE_DB_PASSWORD`,
+`EXAMPLE_SERVICE_DB_OWNER_PASSWORD`, `EXAMPLE_SERVICE_JWT_SECRET`. Installed, they go into
+`/opt/setmy.info/etc/elixir/example_service.env`, which `setmy-info-elixir@.service` reads for that app only. The start
+fails without a JWT secret of at least 32 bytes. The PostgreSQL database and its two users (`example_service` for rows,
+`example_service_owner` for the schema) are created by the database administrator, as for a Spring Boot service.
+
+Public, without a token: `/actuator/health` (503 `DOWN` when the database does not answer), `/actuator/health/liveness`,
+`/actuator/health/readiness`, `/actuator/info` (name, version, git branch and commit of the build, profiles, Elixir,
+OTP) and `GET /api/public/hello?name=...`.
+
+Every other caller sends `Authorization: Bearer <JWT>`. `smi.security.jwt.algorithm` is `HS256` (the configured
+`secret`) or `EdDSA` (Ed25519, `publicKey` as PEM, hex or base64: the service can verify tokens, not make them). An
+EdDSA key pair and a token, with the setmy-info-scripts tools (see `man smi-jwt-create`, also how to check it on
+jwt.io):
+
+```sh
+smi-pki-generate-signing-keys jwt.priv.bin jwt.pub.bin
+smi-pki-signing-public-pem jwt.pub.bin jwt.pub.pem
+TOKEN=$(smi-jwt-create --key jwt.priv.bin --expires 100y --sub me --roles admin --tenant t1)
+SMI_SECURITY_JWT_ALGORITHM=EdDSA SMI_SECURITY_JWT_PUBLIC_KEY="$(cat jwt.pub.pem)" iex -S mix
+```
+
+The claims are
+`sub`, `roles` (a list) and `tenantId` - no registered claim carries a tenant, and both names are configuration
+(`rolesClaim`, `tenantClaim`; a dotted name such as `realm_access.roles` reads a nested claim, as Keycloak sends them).
+Keycloak (RS256, the realm's keys) is a later step. Roles allow the call, the tenant selects the rows: `user` or `admin`
+read, `admin` writes, and nobody reads another tenant's rows. An HS256 token for local tries, in `iex -S mix`:
+
+```elixir
+SetmyInfo.Boot.Security.Jwt.sign(
+    %{"sub" => "me", "roles" => ["admin"], "tenantId" => "t1", "exp" => System.os_time(:second) + 3600},
+    SetmyInfo.Boot.Configuration.get(:example_service, "smi.security.jwt.secret")
+)
+```
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"text": "Hello"}' http://127.0.0.1:8141/api/examples
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8141/api/examples
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"query": "{ examples { id text insertedAt } }"}' http://127.0.0.1:8141/graphql
+```
+
+### Probe URLs (`example_service`, `local` profile)
+
+Start it with `mix run --no-halt` (or `iex -S mix`). Public, open in a browser or with curl:
+
+| URL                                                   | Answer                                              |
+|-------------------------------------------------------|-----------------------------------------------------|
+| http://127.0.0.1:8141/actuator/health                 | `UP` with the `db` component, 503 `DOWN` without DB |
+| http://127.0.0.1:8141/actuator/health/liveness        | `{"status":"UP"}`                                   |
+| http://127.0.0.1:8141/actuator/health/readiness       | as `health`                                         |
+| http://127.0.0.1:8141/actuator/info                   | name, version, git branch and commit, profiles      |
+| http://127.0.0.1:8141/api/public/hello                | `{"message":"Hello, World!"}`                       |
+| http://127.0.0.1:8141/api/public/hello?name=Imre      | `{"message":"Hello, Imre!"}`                        |
+| http://127.0.0.1:8141/nothing                         | 404 `{"error":"not_found"}`                         |
+| http://127.0.0.1:8141/api/examples                    | 401 without a token                                 |
+
+With a token. `local` verifies HS256 with the development secret of `application-local.yaml`; the token is made in
+the same checkout (it expires in an hour):
+
+```sh
+TOKEN=$(mix run --no-start -e 'IO.puts SetmyInfo.Boot.Security.Jwt.sign(%{"sub" => "me", "roles" => ["admin"], "tenantId" => "t1", "exp" => System.os_time(:second) + 3600}, "local-development-only-secret-0123456789")')
+USER_TOKEN=$(mix run --no-start -e 'IO.puts SetmyInfo.Boot.Security.Jwt.sign(%{"sub" => "you", "roles" => ["user"], "tenantId" => "t1", "exp" => System.os_time(:second) + 3600}, "local-development-only-secret-0123456789")')
+NO_TENANT=$(mix run --no-start -e 'IO.puts SetmyInfo.Boot.Security.Jwt.sign(%{"sub" => "me", "roles" => ["admin"], "exp" => System.os_time(:second) + 3600}, "local-development-only-secret-0123456789")')
+```
+
+Or EdDSA, with the setmy-info-scripts tools and the service started with the public key:
+
+```sh
+smi-pki-generate-signing-keys jwt.priv.bin jwt.pub.bin
+smi-pki-signing-public-pem jwt.pub.bin jwt.pub.pem
+SMI_SECURITY_JWT_ALGORITHM=EdDSA SMI_SECURITY_JWT_PUBLIC_KEY="$(cat jwt.pub.pem)" mix run --no-halt
+TOKEN=$(smi-jwt-create --key jwt.priv.bin --expires 100y --sub me --roles admin --tenant t1)
+USER_TOKEN=$(smi-jwt-create --key jwt.priv.bin --expires 1d --sub you --roles user --tenant t1)
+NO_TENANT=$(smi-jwt-create --key jwt.priv.bin --expires 1d --sub me --roles admin)
+```
+
+```sh
+B=http://127.0.0.1:8141
+JSON="Content-Type: application/json"
+
+# Actuator and public
+curl -i $B/actuator/health
+curl $B/actuator/health/liveness
+curl $B/actuator/health/readiness
+curl $B/actuator/info
+curl "$B/api/public/hello?name=Imre"
+
+# REST
+curl -i $B/api/examples                                                        # 401, no token
+curl -i -H "Authorization: Bearer not-a-token" $B/api/examples                 # 401, invalid token
+curl -i -H "Authorization: Bearer $NO_TENANT" $B/api/examples                  # 403 no_tenant
+curl -i -H "Authorization: Bearer $TOKEN" -H "$JSON" -d '{"text": "Hello"}' $B/api/examples   # 201, admin creates
+curl -i -H "Authorization: Bearer $USER_TOKEN" -H "$JSON" -d '{"text": "x"}' $B/api/examples  # 403, user cannot
+curl -i -H "Authorization: Bearer $TOKEN" -H "$JSON" -d '{"text": ""}' $B/api/examples        # 422, invalid
+curl -i -H "Authorization: Bearer $TOKEN" -H "$JSON" -d '{not json' $B/api/examples           # 400
+curl -H "Authorization: Bearer $USER_TOKEN" $B/api/examples                    # the tenant's list
+curl -H "Authorization: Bearer $USER_TOKEN" $B/api/examples/1                  # one
+curl -i -H "Authorization: Bearer $USER_TOKEN" $B/api/examples/999999          # 404
+
+# GraphQL
+curl -H "Authorization: Bearer $USER_TOKEN" -H "$JSON" \
+     -d '{"query": "{ examples { id text insertedAt } }"}' $B/graphql
+curl -H "Authorization: Bearer $USER_TOKEN" -H "$JSON" \
+     -d '{"query": "query($id: ID!) { example(id: $id) { id text } }", "variables": {"id": "1"}}' $B/graphql
+curl -H "Authorization: Bearer $TOKEN" -H "$JSON" \
+     -d '{"query": "mutation { createExample(text: \"From GraphQL\") { id text insertedAt } }"}' $B/graphql
+curl -H "Authorization: Bearer $USER_TOKEN" -H "$JSON" \
+     -d '{"query": "mutation { createExample(text: \"x\") { id } }"}' $B/graphql     # errors: forbidden
+curl -H "$JSON" -d '{"query": "{ examples { id } }"}' $B/graphql                         # errors: unauthenticated
+```
+
+Another profile or port: `SMI_PROFILES=dev`, `SMI_SERVER_PORT=8142` (the next free port of the Elixir block).
+
+A new service: copy `apps/example_service` to `apps/<name>`, rename the app, the modules and the
+`EXAMPLE_SERVICE_*` placeholders, give it the next free port of the Erlang/Elixir block 8140–8149 (hosts-ports; 8140 serves folders, 8141 is example_service), and add
+it where the umbrella lists the deployable apps (`mix.exs` `@deployable_apps`, `config/config.exs`, `config/test.exs`,
+`config/live.exs`, `config/runtime.exs`). Its tests follow the three tiers: unit in memory (`Plug.Test`), integration
+with the whole service in the test VM on its own port and SQLite file, e2e against its release daemon.
 
 ## Tests
 

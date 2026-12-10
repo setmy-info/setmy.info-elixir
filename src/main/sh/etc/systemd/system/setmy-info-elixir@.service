@@ -17,6 +17,9 @@ Environment=SMI_NAME=%i
 EnvironmentFile=/opt/setmy.info/etc/elixir/elixir.env
 EnvironmentFile=/opt/setmy.info/etc/elixir/machine.env
 EnvironmentFile=-/opt/setmy.info/etc/elixir/local.env
+# The app's own variables, made by hand where it runs: the ${...} placeholders of its
+# application-<profile>.yaml (database password, JWT secret), apart from the other apps'.
+EnvironmentFile=-/opt/setmy.info/etc/elixir/%i.env
 ExecStart=/opt/setmy.info/bin/smi-elixir-start %i
 # The VM shuts down gracefully on SIGTERM.
 Restart=on-failure

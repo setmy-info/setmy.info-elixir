@@ -271,4 +271,58 @@ defmodule SetmyInfo.Commons.String.OperationsTest do
             assert_raise ArgumentError, fn -> Operations.text_to_binary!([0xD800]) end
         end
     end
+
+    describe "hex_to_binary/1 and hex_to_binary!/1" do
+        test "decode upper, lower and mixed case, ignoring whitespace" do
+            assert Operations.hex_to_binary("00ff10Ab") == {:ok, <<0, 255, 16, 171>>}
+            assert Operations.hex_to_binary("  00 FF\n10ab\n") == {:ok, <<0, 255, 16, 171>>}
+            assert Operations.hex_to_binary("") == {:ok, ""}
+            assert Operations.hex_to_binary!("cafe") == <<0xCA, 0xFE>>
+        end
+
+        test "refuse an odd number of digits and other characters" do
+            for text <- ["a", "abc", "zz", "0x00", "ca-fe"] do
+                assert Operations.hex_to_binary(text) == :error
+                assert_raise ArgumentError, "text is not hex", fn -> Operations.hex_to_binary!(text) end
+            end
+        end
+    end
+
+    describe "base64_to_binary/1 and base64_to_binary!/1" do
+        test "decode standard and URL-safe, padded or not, ignoring line breaks" do
+            bytes = <<0xFB, 0xFF, 0xBF, 0x00>>
+
+            for text <- ["+/+/AA==", "+/+/AA", "-_-_AA==", "-_-_AA", "+/+/\nAA==\n"] do
+                assert Operations.base64_to_binary(text) == {:ok, bytes}
+                assert Operations.base64_to_binary!(text) == bytes
+            end
+        end
+
+        test "refuse text that is not base64" do
+            for text <- ["a", "@@@@", "+/-_"] do
+                assert Operations.base64_to_binary(text) == :error
+
+                assert_raise ArgumentError, "text is not base64", fn ->
+                    Operations.base64_to_binary!(text)
+                end
+            end
+        end
+    end
+
+    describe "base64_to_hex/1, binary_to_hex/1 and binary_to_base64/1" do
+        test "base64 to hex to the same bytes" do
+            bytes = :crypto.strong_rand_bytes(32)
+            base64 = Operations.binary_to_base64(bytes)
+
+            assert {:ok, hex} = Operations.base64_to_hex(base64)
+            assert hex == Operations.binary_to_hex(bytes)
+            assert hex == String.downcase(hex)
+            assert Operations.hex_to_binary!(Operations.base64_to_hex!(base64)) == bytes
+        end
+
+        test "base64_to_hex refuses text that is not base64" do
+            assert Operations.base64_to_hex("@") == :error
+            assert_raise ArgumentError, fn -> Operations.base64_to_hex!("@") end
+        end
+    end
 end

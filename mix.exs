@@ -222,12 +222,14 @@ defmodule SetmyInfo.Elixir.MixProject do
             # should be scanned separately"), so it is fanned out over apps/* with
             # Mix's own `cmd` recursion. Flags rather than a .sobelow-conf: the
             # config file is read from the current directory, which is a different
-            # app on every iteration. `--exit medium` gates on medium- and
+            # app on every iteration. `--no-router`: these are Plug apps, there is no
+            # Phoenix router to find (ADR-0046), and `--private` skips the version check
+            # over the network. `--exit medium` gates on medium- and
             # high-confidence findings only: commons' whole job is reading a
             # caller-supplied config path, which Sobelow reports as a low-confidence
             # Traversal.FileModule finding. It stays printed, it just does not fail
             # the build.
-            sobelow: ["cmd mix sobelow --exit medium"],
+            sobelow: ["cmd mix sobelow --no-router --private --exit medium"],
             # Build every app's Hex tarball, and publish them, with HEX_BUILD set for
             # exactly these two runs and nothing else. The variable makes demo_module_c's
             # and demo_module_d's `sibling/2` add the `:hex` option their siblings need to
@@ -379,18 +381,24 @@ defmodule SetmyInfo.Elixir.MixProject do
     #     MIX_ENV=live mix release demo_module_a
     #     _build/live/rel/demo_module_a/bin/demo_module_a start
     #
-    # `commons`, `cryptography` and `executor` have no release of their own on
-    # purpose - they are libraries, consumed as the Hex packages
-    # `setmy_info_commons`, `setmy_info_cryptography` and `setmy_info_executor`,
-    # not run.
+    # `boot`, `commons`, `cryptography` and `executor` have no release of their
+    # own on purpose - they are libraries, consumed as the Hex packages
+    # `setmy_info_boot`, `setmy_info_commons`, `setmy_info_cryptography` and
+    # `setmy_info_executor`, not run.
     # This list also exists, necessarily inline, in config/config.exs (ports),
     # config/test.exs (serve: false) and config/runtime.exs (serve per release);
     # config files cannot read module attributes, so adding an app means all four.
-    @deployable_apps [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d]
+    @deployable_apps [
+        :demo_module_a,
+        :demo_module_b,
+        :demo_module_c,
+        :demo_module_d,
+        :example_service
+    ]
 
     # Everything that ships and therefore gets an SBOM and security reports:
     # the deployable apps plus the published libraries.
-    @report_apps @deployable_apps ++ [:commons, :cryptography, :executor, :formatter]
+    @report_apps @deployable_apps ++ [:boot, :commons, :cryptography, :executor, :formatter]
 
     defp releases do
         Map.new(@deployable_apps, fn app ->
@@ -419,8 +427,11 @@ defmodule SetmyInfo.Elixir.MixProject do
         # Stop first, then rebuild: never swap release files under a live VM.
         # `bin/<app> stop` returns as soon as the VM has been told to stop, so
         # wait until each port is actually released before rebuilding on top.
+        # The ports are taken before the stop: a port that is configuration of the
+        # service itself (example_service's YAML) is known only to its running release.
+        ports = Enum.map(@deployable_apps, &{&1, release_port(&1)})
         Enum.each(@deployable_apps, &release_cmd(&1, "stop"))
-        Enum.each(@deployable_apps, &wait_for_port_free/1)
+        Enum.each(ports, fn {app, port} -> port && wait_for_port_free(app, port) end)
         release_all(["--overwrite", "--quiet"])
         Enum.each(@deployable_apps, &release_cmd(&1, "daemon"))
         Enum.each(@deployable_apps, &wait_for_port/1)
@@ -442,8 +453,34 @@ defmodule SetmyInfo.Elixir.MixProject do
         Enum.each(@deployable_apps, &release_cmd(&1, "stop"))
     end
 
+    defp release_bin(app),
+        do: Path.join([Mix.Project.build_path(), "rel", to_string(app), "bin", to_string(app)])
+
+    # The port of `app`: from config/config.exs (the demo apps), or else asked from its
+    # running release (example_service, whose port is smi.server.port of its YAML, the
+    # profile and the environment). nil when neither knows it yet.
+    defp release_port(app) do
+        case Application.get_env(app, :port) do
+            port when is_integer(port) -> port
+            _not_configured -> running_release_port(app)
+        end
+    end
+
+    defp running_release_port(app) do
+        bin = release_bin(app)
+        expression = "IO.write(Application.fetch_env!(:#{app}, :port))"
+
+        with true <- File.exists?(bin),
+             {output, 0} <- System.cmd(bin, ["rpc", expression], stderr_to_stdout: true),
+             {port, ""} <- output |> String.trim() |> Integer.parse() do
+            port
+        else
+            _unknown -> nil
+        end
+    end
+
     defp release_cmd(app, command) do
-        bin = Path.join([Mix.Project.build_path(), "rel", to_string(app), "bin", to_string(app)])
+        bin = release_bin(app)
 
         if File.exists?(bin) do
             {output, status} = System.cmd(bin, [command], stderr_to_stdout: true)
@@ -455,9 +492,7 @@ defmodule SetmyInfo.Elixir.MixProject do
         end
     end
 
-    defp wait_for_port_free(app, attempts \\ 50) do
-        port = Application.fetch_env!(app, :port)
-
+    defp wait_for_port_free(app, port, attempts \\ 50) do
         case :gen_tcp.connect(~c"127.0.0.1", port, [], 200) do
             {:error, _} ->
                 :ok
@@ -465,7 +500,7 @@ defmodule SetmyInfo.Elixir.MixProject do
             {:ok, socket} when attempts > 0 ->
                 :gen_tcp.close(socket)
                 Process.sleep(200)
-                wait_for_port_free(app, attempts - 1)
+                wait_for_port_free(app, port, attempts - 1)
 
             {:ok, socket} ->
                 :gen_tcp.close(socket)
@@ -476,8 +511,20 @@ defmodule SetmyInfo.Elixir.MixProject do
     # 150 x (connect + 200 ms) = at least 30 s. A cold release start, four VMs at
     # once on a busy CI agent, takes about 10 s already; 10 s was too short.
     defp wait_for_port(app, attempts \\ 150) do
-        port = Application.fetch_env!(app, :port)
+        case release_port(app) do
+            nil when attempts > 0 ->
+                Process.sleep(200)
+                wait_for_port(app, attempts - 1)
 
+            nil ->
+                Mix.raise("#{app} did not start: its release does not answer with its port")
+
+            port ->
+                wait_for_listen(app, port, attempts)
+        end
+    end
+
+    defp wait_for_listen(app, port, attempts) do
         case :gen_tcp.connect(~c"127.0.0.1", port, [], 200) do
             {:ok, socket} ->
                 :gen_tcp.close(socket)
@@ -485,7 +532,7 @@ defmodule SetmyInfo.Elixir.MixProject do
 
             {:error, _} when attempts > 0 ->
                 Process.sleep(200)
-                wait_for_port(app, attempts - 1)
+                wait_for_listen(app, port, attempts - 1)
 
             {:error, reason} ->
                 Mix.raise("#{app} did not open port #{port}: #{inspect(reason)}")
@@ -515,7 +562,9 @@ defmodule SetmyInfo.Elixir.MixProject do
             out = Path.expand(Path.join(dir, "sobelow-#{app}.json"))
 
             {output, _} =
-                System.cmd(mix_executable(), ["sobelow", "--format", "json", "--out", out],
+                System.cmd(
+                    mix_executable(),
+                    ["sobelow", "--no-router", "--private", "--format", "json", "--out", out],
                     cd: Path.join("apps", to_string(app)),
                     env: env
                 )

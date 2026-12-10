@@ -1,0 +1,8 @@
+smi:
+    datasource:
+        adapter: sqlite3
+        database: tmp/example_service-ci.db
+        poolSize: 5
+    security:
+        jwt:
+            secret: continuous-integration-only-secret-0123456789

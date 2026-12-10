@@ -60,12 +60,12 @@ defmodule Cryptography.MixProject do
 
     # An umbrella sibling: `:hex` only while a package is built (HEX_BUILD, set
     # by `mix package`), see "Why HEX_BUILD" in the umbrella README. Locally the
-    # sibling's source is used, so nothing has to be on Hex first. 1.3: the
-    # first commons with create_file/3.
+    # sibling's source is used, so nothing has to be on Hex first. 1.6: the
+    # first commons with hex_to_binary/1 and base64_to_binary/1 (Signing).
     defp sibling(app, hex_package) do
         if System.get_env("HEX_BUILD") not in [nil, ""],
-            do: {app, "~> 1.3", in_umbrella: true, hex: hex_package},
-            else: {app, "~> 1.3", in_umbrella: true}
+            do: {app, "~> 1.6", in_umbrella: true, hex: hex_package},
+            else: {app, "~> 1.6", in_umbrella: true}
     end
 
     def application do

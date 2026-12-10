@@ -1,0 +1,8 @@
+smi:
+    datasource:
+        adapter: sqlite3
+        database: tmp/example_service-local.db
+        poolSize: 5
+    security:
+        jwt:
+            secret: local-development-only-secret-0123456789
