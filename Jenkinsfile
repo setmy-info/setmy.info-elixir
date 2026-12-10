@@ -181,11 +181,13 @@ pipeline {
                 stage('Install') {
                     steps {
                         echo 'Preparing the software to be built. Installation commands go here.'
-                        // The workspace keeps _build between builds, and `mix clean` removes all
-                        // of it (the clean alias in mix.exs). Before `mix deps.get`: Mix checks an
-                        // umbrella sibling requirement (cryptography: commons ~> 1.3) against the
-                        // version compiled in _build, so after a version bump the previous build's
-                        // commons 1.2.0 would fail it with "Dependencies have diverged".
+                        // The workspace keeps _build between builds. `mix clean` (the clean alias in
+                        // mix.exs) removes only our own compiled apps, in every environment; compiled
+                        // third-party dependencies stay, so only our code is compiled again. Before
+                        // `mix deps.get`: Mix checks an umbrella sibling requirement (cryptography:
+                        // commons ~> 1.3) against the version compiled in _build, so after a version
+                        // bump the previous build's commons 1.2.0 would fail it with "Dependencies
+                        // have diverged". `mix clean.all` removes the whole _build whenever needed.
                         echo 'Cleaning command, because in some cases shared directories can have previous build garbage'
                         runCommand 'mix clean'
                         runCommand 'mix deps.get'
@@ -202,7 +204,7 @@ pipeline {
         */
         stage('Build') {
             steps {
-                echo 'Cleaned in the Install stage, before mix deps.get: mix clean removes the whole _build.'
+                echo 'Cleaned in the Install stage, before mix deps.get: mix clean removes our own compiled apps.'
 
                 echo 'Put here resource copy commands'
                 echo 'Nothing to copy: each app serves its own priv/web straight out of the app.'

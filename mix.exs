@@ -144,13 +144,18 @@ defmodule SetmyInfo.Elixir.MixProject do
     # that wants each step to be its own line in the build log.
     defp aliases do
         [
-            # `mix clean` removes the whole _build: every environment, every app and
-            # every compiled dependency, not only this project's own artifacts. A
-            # function rather than Mix's clean task, so it also runs where Mix could
-            # not load the dependencies - for example when _build still holds an
-            # umbrella sibling of an older version, which `mix deps.get` would refuse
-            # ("Dependencies have diverged").
-            clean: [&clean_build/1],
+            # `mix clean` removes this project's own compiled apps (apps/*) and the
+            # consolidated protocols from every environment of _build; the compiled
+            # third-party dependencies stay, so the next build compiles only our code.
+            # That is enough against the stale umbrella sibling: Mix checks a sibling
+            # requirement (cryptography: commons ~> 1.3) against the version in
+            # _build/<env>/lib/commons/ebin/commons.app, which is removed here, so
+            # `mix deps.get` cannot see an older version ("Dependencies have diverged").
+            # A function rather than Mix's clean task, so it runs even where Mix could
+            # not load the dependencies, and for every environment, not only MIX_ENV.
+            clean: [&clean_own_apps/1],
+            # `mix clean.all` removes the whole _build, compiled dependencies included.
+            "clean.all": [&clean_build/1],
             # Compiles the test env - test files included - without running anything, so a
             # warning in a test file fails the build on its own line. A task rather than
             # `MIX_ENV=test mix compile` in CI: an environment prefix is Bourne-shell syntax,
@@ -264,6 +269,20 @@ defmodule SetmyInfo.Elixir.MixProject do
     defp hex_build(_args), do: System.put_env("HEX_BUILD", "1")
 
     defp clean_build(_args), do: File.rm_rf!(Path.join(__DIR__, "_build"))
+
+    # The app name of every umbrella app is its directory name (apps/commons -> :commons),
+    # also for the Hex-named sibling deps of HEX_BUILD, which compile into the same place.
+    defp clean_own_apps(_args) do
+        own_apps =
+            Path.join(__DIR__, "apps/*/mix.exs")
+            |> Path.wildcard()
+            |> Enum.map(&(&1 |> Path.dirname() |> Path.basename()))
+
+        Path.join(__DIR__, "_build/*")
+        |> Path.wildcard()
+        |> Enum.flat_map(fn env -> [Path.join(env, "consolidated") | Enum.map(own_apps, &Path.join([env, "lib", &1]))] end)
+        |> Enum.each(&File.rm_rf!/1)
+    end
 
     @tiers_with_tag %{"integration" => :integration, "e2e" => :e2e}
     @tier_directories ["unit" | Map.keys(@tiers_with_tag)]

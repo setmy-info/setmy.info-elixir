@@ -77,7 +77,8 @@ integration and e2e tiers use `http://`, so keep the certificate variables unset
 
 ```sh
 # Getting started
-mix clean                 # removes the whole _build (all environments, compiled deps included)
+mix clean                 # removes our own compiled apps from _build (all environments); compiled deps stay
+mix clean.all             # removes the whole _build (all environments, compiled deps included)
 mix deps.get
 mix compile
 #mix compile --warnings-as-errors
@@ -546,8 +547,9 @@ happens either in a declarative directive or in the build itself:
 | a `publishPackages()` helper wrapping an `if` | `when { expression { env.HEX_API_KEY } }` on the Release stage |
 | `MIX_ENV=test mix compile` (Bourne-shell syntax, breaks under `bat`) | `mix test.compile`, whose env comes from `preferred_envs` |
 
-The Install stage runs `mix clean` (the whole `_build`) before `mix deps.get`, so nothing of a previous build in
-the workspace is left, such as an umbrella sibling compiled at its old version. The Build stage runs, each on its
+The Install stage runs `mix clean` before `mix deps.get`: it removes our own compiled apps from every environment of
+`_build`, so no umbrella sibling compiled at its old version is left, while the compiled third-party dependencies are
+kept and not compiled again. `mix clean.all` removes the whole `_build`. The Build stage runs, each on its
 own `mix` line so the log names what failed: `mix compile --warnings-as-errors`, `mix test.compile`, `mix test.unit`, `mix test.integration`, `mix format --check-formatted`,
 `mix quality`, `mix security` (report-only), `mix reports`, `mix test.e2e`, `mix package`. The integration and e2e tiers bracket themselves with
 their own pre and post phases (`lifecycle.exs`), so CI does not invoke those separately.
