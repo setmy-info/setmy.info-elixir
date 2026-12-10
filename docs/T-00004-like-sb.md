@@ -5,7 +5,8 @@ to Hex.
 
 ## 1. Short answer: it is already implemented
 
-The functionality exists as the umbrella app **`apps/commons`**, Hex package **`setmy_info_commons`**, named the same way
+The functionality exists as the umbrella app **`apps/commons`**, Hex package **`setmy_info_commons`**, named the same
+way
 as `setmy_info_demo_module_a` … `_d` and `setmy_info_formatter`. It is the Elixir port of `clj-commons`
 (`info.setmy.config.application`) and `python-commons` (`smi_python_commons.config.application`), with the same module
 layout and function names (`find_last_not_none_and_empty`, `merge_maps`, `parse_file_by_type`,
@@ -13,14 +14,14 @@ layout and function names (`find_last_not_none_and_empty`, `merge_maps`, `parse_
 
 What it does today, lowest priority first (each layer overrides the one before it):
 
-| # | Layer                                                     | Selected by                                                   |
-|---|-----------------------------------------------------------|---------------------------------------------------------------|
-| 1 | `application.{json,yml,yaml}`                             | config paths: `./resources`, `./test/resources`, `SMI_CONFIG_PATHS`, `--smi-config-paths` |
-| 2 | `application-<profile>.{json,yml,yaml}`                   | profiles: default `local`, replaced by `SMI_PROFILES`, then by `--smi-profiles` |
-| 3 | optional extra files (skipped if they don't exist)        | `SMI_OPTIONAL_CONFIG_FILES`, then `--smi-optional-config-files` |
-| 4 | `${ENV_VAR}` placeholders in those files                  | process environment                                           |
-| 5 | environment variables, e.g. `SMI_SERVER_PORT` → `smi.server.port` | `SetmyInfo.Commons.Config.Overrides`                  |
-| 6 | CLI options, e.g. `--smi-server-port 9091`                | `SetmyInfo.Commons.Config.Overrides`                          |
+| # | Layer                                                             | Selected by                                                                               |
+|---|-------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| 1 | `application.{json,yml,yaml}`                                     | config paths: `./resources`, `./test/resources`, `SMI_CONFIG_PATHS`, `--smi-config-paths` |
+| 2 | `application-<profile>.{json,yml,yaml}`                           | profiles: default `local`, replaced by `SMI_PROFILES`, then by `--smi-profiles`           |
+| 3 | optional extra files (skipped if they don't exist)                | `SMI_OPTIONAL_CONFIG_FILES`, then `--smi-optional-config-files`                           |
+| 4 | `${ENV_VAR}` placeholders in those files                          | process environment                                                                       |
+| 5 | environment variables, e.g. `SMI_SERVER_PORT` → `smi.server.port` | `SetmyInfo.Commons.Config.Overrides`                                                      |
+| 6 | CLI options, e.g. `--smi-server-port 9091`                        | `SetmyInfo.Commons.Config.Overrides`                                                      |
 
 Environment and CLI values are converted to the type of the YAML value they replace (integer, float, boolean,
 comma-separated list). The application name comes from `--smi-name`, then `SMI_NAME`, then `application.name`, then
@@ -33,18 +34,18 @@ SetmyInfo.Commons.Config.Application.get(app, ["smi", "server", "port"], 8080)
 
 ### What was run for this review (2026-12-07, Elixir 1.20.5 / OTP 29)
 
-| Command (as in the Jenkinsfile)          | Result |
-|------------------------------------------|--------|
-| `mix deps.get`, `mix deps.unlock --check-unused` | OK |
-| `mix compile --warnings-as-errors`, `mix test.compile` | OK |
-| `mix test.unit`                          | OK. commons: 56 passed (55 tests + 1 doctest) |
-| `mix test.integration` (first run, cold) | **FAILED**: `demo_module_a did not open port 48101: :econnrefused`. See M6 |
-| `mix test.integration` (second run)      | OK. commons: 34 passed |
-| `mix test.e2e`                           | OK. commons: 9 passed |
-| `mix format --check-formatted` (with `FOUR_SPACES_STRICT=1`) | OK |
-| `mix package`                            | OK. 6 tarballs, incl. `setmy_info_commons-1.0.0.tar` |
-| `mix quality`                            | OK (details in Q7) |
-| `mix package.publish`, `make rpms`, deploy stages | not run (no Hex key, publishing nothing by accident) |
+| Command (as in the Jenkinsfile)                              | Result                                                                     |
+|--------------------------------------------------------------|----------------------------------------------------------------------------|
+| `mix deps.get`, `mix deps.unlock --check-unused`             | OK                                                                         |
+| `mix compile --warnings-as-errors`, `mix test.compile`       | OK                                                                         |
+| `mix test.unit`                                              | OK. commons: 56 passed (55 tests + 1 doctest)                              |
+| `mix test.integration` (first run, cold)                     | **FAILED**: `demo_module_a did not open port 48101: :econnrefused`. See M6 |
+| `mix test.integration` (second run)                          | OK. commons: 34 passed                                                     |
+| `mix test.e2e`                                               | OK. commons: 9 passed                                                      |
+| `mix format --check-formatted` (with `FOUR_SPACES_STRICT=1`) | OK                                                                         |
+| `mix package`                                                | OK. 6 tarballs, incl. `setmy_info_commons-1.0.0.tar`                       |
+| `mix quality`                                                | OK (details in Q7)                                                         |
+| `mix package.publish`, `make rpms`, deploy stages            | not run (no Hex key, publishing nothing by accident)                       |
 
 The suspected bugs below were checked with a probe script against the real code, not only by reading it.
 
@@ -55,8 +56,8 @@ Bugs, or gaps against what this task asks for. These should be fixed before the 
 ### M1. A profile file does not always override a default file (wrong overload order)
 
 `Config.Application.applications_files_paths_parsing/4` builds `config_paths × (default files ++ profile files)`,
-path first. So a plain `application.yaml` in a **later** path overrides `application-<profile>.yaml` from an
-**earlier** path. Probe: `inner/application-live.yaml` has `smi.v: inner-live`, `outer/application.yaml` has
+path first. So a plain `application.yaml` in a **later** path overrides `application-<profile>.yaml` from an **earlier**
+path. Probe: `inner/application-live.yaml` has `smi.v: inner-live`, `outer/application.yaml` has
 `smi.v: outer-default`, profile `live`. Result `outer-default`. Spring Boot gives `inner-live`.
 
 This is exactly the case `SMI_CONFIG_PATHS=/etc/my-app` creates: one plain `application.yaml` in `/etc` quietly wins
@@ -78,11 +79,11 @@ the Elixir one has 4), and concatenate `paths × defaults` and then `paths × pr
 `post_read_function/1` substitutes into the file text, and only then does `YamlElixir` parse it. So the value of an
 environment variable becomes YAML syntax. Probe with `password: ${PROBE_PW}` and `port: 8080`:
 
-| `PROBE_PW`              | Result                                                                    |
-|-------------------------|---------------------------------------------------------------------------|
-| `*secret`               | the whole file is dropped (`could not be parsed - ignored`, only a warning) |
-| `abc #tail`             | `password: "abc"`, the rest is cut off as a comment                       |
-| `x` + newline + `  port: 1` | `password: "x"`, **`port: 1`**: an environment value rewrote another key |
+| `PROBE_PW`                  | Result                                                                      |
+|-----------------------------|-----------------------------------------------------------------------------|
+| `*secret`                   | the whole file is dropped (`could not be parsed - ignored`, only a warning) |
+| `abc #tail`                 | `password: "abc"`, the rest is cut off as a comment                         |
+| `x` + newline + `  port: 1` | `password: "x"`, **`port: 1`**: an environment value rewrote another key    |
 
 Passwords and URLs regularly contain `#`, `*`, `&`, `!`, `:` or `{`. Both reference rows moved to resolving
 placeholders **after** parsing ("so environment variable values can't change document structure"): they walk string
@@ -159,8 +160,8 @@ out, print the tail of `_build/test/rel/<app>/tmp/log/erlang.log.*`.
 ### M7. Fixed test ports and node names collide with anything else on the build machine
 
 The integration and e2e tiers start release daemons on the fixed ports 48101/48111/48121/48131, and each daemon is a
-distributed Erlang node with a fixed short name (`-sname demo_module_a`, and so on). Daemons run detached
-(`run_erl`), so they outlive the build that started them. Anything else on the agent that holds one of those ports or
+distributed Erlang node with a fixed short name (`-sname demo_module_a`, and so on). Daemons run detached (`run_erl`),
+so they outlive the build that started them. Anything else on the agent that holds one of those ports or
 names breaks the tiers:
 
 * the installed software: the RPM's `setmy-info-elixir@<app>.service` uses the same ports as the test daemons
@@ -286,7 +287,8 @@ rule.
    the packages don't depend on one person.
 2. **Check that the names are free:** <https://hex.pm/packages/setmy_info_commons>, `.../setmy_info_formatter` (the demo
    apps are not published, see M5).
-3. **Fix M4 first** (M5 is done). Otherwise a release that bumps only one of the two packages turns the master build red.
+3. **Fix M4 first** (M5 is done). Otherwise a release that bumps only one of the two packages turns the master build
+   red.
 4. **First publish by hand,** from a machine where you are logged in (`mix hex.user auth`), so the packages exist and
    any surprises happen interactively:
    ```sh
@@ -367,8 +369,8 @@ merge to master.
 ## 7. Open things, problems, possible misunderstandings
 
 * **Q1. Which packages go to hex.pm?** Decided: only `setmy_info_commons` and `setmy_info_formatter` (M5).
-  If even those should not be public, the options are a paid Hex organization (private packages) or a self-hosted Hex repository
-  (`mix hex.registry build`, served from your own file server); `mix hex.publish` then targets that repo.
+  If even those should not be public, the options are a paid Hex organization (private packages) or a self-hosted Hex
+  repository (`mix hex.registry build`, served from your own file server); `mix hex.publish` then targets that repo.
 * **Q2. Ordering decisions taken from Spring Boot rather than from clj and python** (the task says so): ENV and CLI
   override individual values; profile files beat default files from any path (M1, already fixed in clj and python,
   not yet in Elixir); `local` is the default profile (clj and python default to none). Live and test machines set
@@ -384,7 +386,8 @@ merge to master.
   worth one sentence in the README.
 * **Q5. "Version per app" versus "one umbrella version".** The RPM uses the umbrella `@version`, Hex uses each app's
   `version:`. Status: resolved - `smi-new-version` (via `.new-version`) sets the umbrella `@version` and every
-  library app's `version:` to the same value (the demo modules keep their own). Before that, master builds republished the apps' 1.0.0 and Hex refused it.
+  library app's `version:` to the same value (the demo modules keep their own). Before that, master builds republished
+  the apps' 1.0.0 and Hex refused it.
 * **Q6. Publish order.** Only `commons` and `formatter` are published (M5). Neither needs the other at runtime
   (`formatter` is a dev/test-only dependency of `commons`), so the order and Hex index lag don't matter. They would
   again if a published app ever gets a runtime dependency on another umbrella app.

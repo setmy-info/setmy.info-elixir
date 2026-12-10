@@ -277,8 +277,8 @@ to put it *because* the demo apps depend on nothing common — see A1, which the
 ```
 
 For `mix cmd mix hex.build` run at the umbrella root, the *child* process' `System.argv()` is `["hex.build"]`, so the
-message advises `HEX_BUILD=1 mix hex.build` — a command that does not work in the directory the user is standing in
-(the umbrella root). The advice is only correct if they first `cd apps/demo_module_c`.
+message advises `HEX_BUILD=1 mix hex.build` — a command that does not work in the directory the user is standing in (the
+umbrella root). The advice is only correct if they first `cd apps/demo_module_c`.
 
 **Fix:** print a static, always-correct pair instead of reconstructing the invocation:
 `HEX_BUILD=1 mix cmd mix hex.build` (from the root) or `cd apps/demo_module_c && HEX_BUILD=1 mix hex.build`.
@@ -374,11 +374,11 @@ whose top level is not a map out of the merge.
 For one feature — "the override string is coerced to the type of the value it replaces" — a bad value does three
 different things depending on the current type:
 
-| Current value | Bad override (`SMI_X=abc`) | Result                                             |
-|---------------|----------------------------|----------------------------------------------------|
+| Current value | Bad override (`SMI_X=abc`) | Result                                              |
+|---------------|----------------------------|-----------------------------------------------------|
 | boolean       | `to_boolean/2`             | **raises** `ArgumentError, "Invalid boolean value"` |
-| integer/float | `to_int/2` / `to_float/2`  | **silently keeps the old value** (typo invisible)  |
-| string/list   | —                          | accepted as-is                                     |
+| integer/float | `to_int/2` / `to_float/2`  | **silently keeps the old value** (typo invisible)   |
+| string/list   | —                          | accepted as-is                                      |
 
 `SMI_FEATURE_ENABLED=1` therefore crashes `Application.init/3` from deep inside config loading, with a message that
 names neither the variable nor the path — while `SMI_SERVER_PORT=80O0` (letter O) is swallowed without a trace and
@@ -450,8 +450,8 @@ suite's environment. The `using` block could hard-code the choice (`use ExUnit.C
 ### E6. README references a test by line number
 
 The "Running exactly one tier, file or test" section cites `demo_probe_test.exs:10` as the `:line` example. Line
-numbers rot; the very next edit to that file makes the README's copy-paste command silently run zero tests
-("no test at line"). Prefer describing the syntax with a placeholder (`<file>:<line>`) and letting the probe file's
+numbers rot; the very next edit to that file makes the README's copy-paste command silently run zero tests ("no test at
+line"). Prefer describing the syntax with a placeholder (`<file>:<line>`) and letting the probe file's
 own `@moduledoc` carry its current line.
 
 ---
@@ -526,36 +526,36 @@ verification. Full gates after the round: `mix format --check-formatted`, `mix q
 issues, Dialyzer 0 errors, no cycles, no vulnerabilities), `mix test.all` (96 unit + all tiers, including the new
 tests), `HEX_BUILD=1 mix cmd mix hex.build` (six tarballs), `smi-jenkinsfile -b develop` → SUCCESS.
 
-| Finding | Outcome |
-|---------|---------|
-| A1 | **Fixed** — the plugin is its own umbrella app, `apps/formatter`, and every app declares `{:formatter, in_umbrella: true, only: [:dev, :test], runtime: false}`. Verified: `cd apps/demo_module_a && mix format --check-formatted` passes (and compiles the plugin on the way). |
-| A2 | **Fixed** by the same move — no `elixirc_paths` special case, nothing Mix-flavoured in `commons`, dev/test-only so never in a release; the plugin publishes as its own package (`setmy_info_formatter`). `plt_add_apps: [:mix]` stays (root Dialyzer still analyses the plugin app) with an updated comment. |
-| A3 | **Fixed** — `ast/1` uses non-raising `string_to_quoted`; unparsable output reports `:unparsable`, which never equals the stock AST, so the fallback triggers instead of crashing. |
-| A4 | **Fixed** — the delimiter split is a `case`; a column that does not lead to the delimiter protects nothing and leaves judgement to the AST guard. |
-| B1 | **Fixed** — heredoc openings now come from the same AST walk as protected lines (`{line => delimiter}` map); the line-ending string heuristic and its trailing-comment false positive are deleted. |
-| B2 | **Fixed** — `FOUR_SPACES_STRICT=1` turns the fallback into `Mix.raise`; set on the Jenkins format gate and in the README's pre-commit hook. Verified: strict check passes repo-wide (no fallback anywhere today). |
-| B3 | **Fixed** — the plugin test module (moved to `apps/formatter/test/unit/`) is `async: false`, with the named-device reason in a comment. |
-| B4 | **Fixed** — `runCommand(Map, String)` uses plain for-in loops (no CPS closures), quotes values on both platforms, and rejects characters outside a deliberate allowlist. Verified by the pipeline run: `FOUR_SPACES_STRICT=1`, all four `JUNIT_REPORT_FILE`s and `HEX_BUILD=1` visibly applied. |
-| B5 | **Fixed** — `version 2.4.0` changelog entry covering both the environment handling and the strict format gate. |
-| B6 | **Fixed** — `security_reports` raises when `deps.audit` produced no output or Sobelow wrote no file; finding-exits stay ignored, and the comment now states both halves of the policy. |
-| B7 | **Fixed** — `apps/demo_module_a/test/integration/endpoint_serving_test.exs` starts the supervision tree by hand (`serve: true`, its own port 48_901) and asserts the endpoint answers; runs in the integration tier alongside the daemons. |
-| C1 | **Mitigated** — config files cannot share a list programmatically (a release ships only `runtime.exs`), so all four sites now carry keep-in-sync cross-references. |
-| C2 | **Mitigated** — mix.exs files are evaluated before any umbrella code compiles, so the helper cannot be shared; both copies now say they are mirrors of each other. |
-| C3 | **Fixed** — the guard prints both correct commands (umbrella root and app directory) instead of reconstructing argv. |
-| C4 | **Fixed** — `lifecycle.exs` documents that dedupe holds for strings and named-function captures, and that `fn` literals never compare equal. |
-| C5 | **Fixed/accepted** — closing-delimiter comparison is single-grapheme equality; the `skip_quoted` nesting limit is documented with the AST guard named as backstop; the quadratic tail-join is documented as an accepted trade-off. |
-| C6 | **Mitigated** — brittleness is now stated in the test moduledoc as a conscious choice; `module_doc/1` flunks with a message instead of `MatchError`. |
-| C7 | **Fixed** — README's CI section documents the Map-form convention and why `withEnv` is avoided. |
-| D1 | **Fixed** — `get/3` walks the path itself; scalars mid-path and explicit `null` return the default, and the `null`/missing conflation is documented. |
-| D2 | **Fixed** — `merge_config/1` merges maps only; an existing file parsing to `nil` or a non-map top level is logged (`Logger.warning`) and skipped, so garbage can no longer clobber the whole configuration. |
-| D3 | **Fixed** — one coercion policy: any uncastable override raises `ArgumentError` naming the variable/flag, the path and the expected type. The unit test asserting the old silent fallback now asserts exactly that. |
-| D4 | **Fixed** — `Constants.reserved_cli_options/0` mirrors the environment guard; `cli_overrides/3` rejects the four control flags. |
-| D5 | **Fixed** — `find_option_value/2` stops at the first bare `--`, and the `=`-form requirement for `--`-leading values is documented. |
-| E1, E2 | **Documented** in the `Overrides` moduledoc (name collision `a_b`/`a.b`; empty-map leaves are overridable). |
-| E3 | **Fixed** — `Plug.RequestId` in all four `web.ex`, so the live/prelive `:request_id` metadata is real. |
-| E4 | **Fixed** — `coveralls.json` patterns are explicit (`demo_module_[a-d]`). |
-| E5 | **Fixed** — `EnvironmentCase.setup` raises if the using module is async. |
-| E6 | **Fixed** — README shows `mix test <file>:<line>` instead of a rotting line number. |
+| Finding | Outcome                                                                                                                                                                                                                                                                                                      |
+|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| A1      | **Fixed** — the plugin is its own umbrella app, `apps/formatter`, and every app declares `{:formatter, in_umbrella: true, only: [:dev, :test], runtime: false}`. Verified: `cd apps/demo_module_a && mix format --check-formatted` passes (and compiles the plugin on the way).                              |
+| A2      | **Fixed** by the same move — no `elixirc_paths` special case, nothing Mix-flavoured in `commons`, dev/test-only so never in a release; the plugin publishes as its own package (`setmy_info_formatter`). `plt_add_apps: [:mix]` stays (root Dialyzer still analyses the plugin app) with an updated comment. |
+| A3      | **Fixed** — `ast/1` uses non-raising `string_to_quoted`; unparsable output reports `:unparsable`, which never equals the stock AST, so the fallback triggers instead of crashing.                                                                                                                            |
+| A4      | **Fixed** — the delimiter split is a `case`; a column that does not lead to the delimiter protects nothing and leaves judgement to the AST guard.                                                                                                                                                            |
+| B1      | **Fixed** — heredoc openings now come from the same AST walk as protected lines (`{line => delimiter}` map); the line-ending string heuristic and its trailing-comment false positive are deleted.                                                                                                           |
+| B2      | **Fixed** — `FOUR_SPACES_STRICT=1` turns the fallback into `Mix.raise`; set on the Jenkins format gate and in the README's pre-commit hook. Verified: strict check passes repo-wide (no fallback anywhere today).                                                                                            |
+| B3      | **Fixed** — the plugin test module (moved to `apps/formatter/test/unit/`) is `async: false`, with the named-device reason in a comment.                                                                                                                                                                      |
+| B4      | **Fixed** — `runCommand(Map, String)` uses plain for-in loops (no CPS closures), quotes values on both platforms, and rejects characters outside a deliberate allowlist. Verified by the pipeline run: `FOUR_SPACES_STRICT=1`, all four `JUNIT_REPORT_FILE`s and `HEX_BUILD=1` visibly applied.              |
+| B5      | **Fixed** — `version 2.4.0` changelog entry covering both the environment handling and the strict format gate.                                                                                                                                                                                               |
+| B6      | **Fixed** — `security_reports` raises when `deps.audit` produced no output or Sobelow wrote no file; finding-exits stay ignored, and the comment now states both halves of the policy.                                                                                                                       |
+| B7      | **Fixed** — `apps/demo_module_a/test/integration/endpoint_serving_test.exs` starts the supervision tree by hand (`serve: true`, its own port 48_901) and asserts the endpoint answers; runs in the integration tier alongside the daemons.                                                                   |
+| C1      | **Mitigated** — config files cannot share a list programmatically (a release ships only `runtime.exs`), so all four sites now carry keep-in-sync cross-references.                                                                                                                                           |
+| C2      | **Mitigated** — mix.exs files are evaluated before any umbrella code compiles, so the helper cannot be shared; both copies now say they are mirrors of each other.                                                                                                                                           |
+| C3      | **Fixed** — the guard prints both correct commands (umbrella root and app directory) instead of reconstructing argv.                                                                                                                                                                                         |
+| C4      | **Fixed** — `lifecycle.exs` documents that dedupe holds for strings and named-function captures, and that `fn` literals never compare equal.                                                                                                                                                                 |
+| C5      | **Fixed/accepted** — closing-delimiter comparison is single-grapheme equality; the `skip_quoted` nesting limit is documented with the AST guard named as backstop; the quadratic tail-join is documented as an accepted trade-off.                                                                           |
+| C6      | **Mitigated** — brittleness is now stated in the test moduledoc as a conscious choice; `module_doc/1` flunks with a message instead of `MatchError`.                                                                                                                                                         |
+| C7      | **Fixed** — README's CI section documents the Map-form convention and why `withEnv` is avoided.                                                                                                                                                                                                              |
+| D1      | **Fixed** — `get/3` walks the path itself; scalars mid-path and explicit `null` return the default, and the `null`/missing conflation is documented.                                                                                                                                                         |
+| D2      | **Fixed** — `merge_config/1` merges maps only; an existing file parsing to `nil` or a non-map top level is logged (`Logger.warning`) and skipped, so garbage can no longer clobber the whole configuration.                                                                                                  |
+| D3      | **Fixed** — one coercion policy: any uncastable override raises `ArgumentError` naming the variable/flag, the path and the expected type. The unit test asserting the old silent fallback now asserts exactly that.                                                                                          |
+| D4      | **Fixed** — `Constants.reserved_cli_options/0` mirrors the environment guard; `cli_overrides/3` rejects the four control flags.                                                                                                                                                                              |
+| D5      | **Fixed** — `find_option_value/2` stops at the first bare `--`, and the `=`-form requirement for `--`-leading values is documented.                                                                                                                                                                          |
+| E1, E2  | **Documented** in the `Overrides` moduledoc (name collision `a_b`/`a.b`; empty-map leaves are overridable).                                                                                                                                                                                                  |
+| E3      | **Fixed** — `Plug.RequestId` in all four `web.ex`, so the live/prelive `:request_id` metadata is real.                                                                                                                                                                                                       |
+| E4      | **Fixed** — `coveralls.json` patterns are explicit (`demo_module_[a-d]`).                                                                                                                                                                                                                                    |
+| E5      | **Fixed** — `EnvironmentCase.setup` raises if the using module is async.                                                                                                                                                                                                                                     |
+| E6      | **Fixed** — README shows `mix test <file>:<line>` instead of a rotting line number.                                                                                                                                                                                                                          |
 
 ---
 
@@ -571,11 +571,11 @@ tiers). So the findings below are not about a broken build; they are about the t
 The "Fix round outcomes" table is wrong in three rows, because the `Jenkinsfile` it describes was **staged for
 deletion** in the same working tree:
 
-| Row | Correction |
-|-----|------------|
-| B4 | Not fixed. `runCommand(Map, String)` with its CPS closures and unquoted values is what the file at `HEAD` still contained; the described rewrite existed nowhere. |
-| B5 | Not fixed. The file's own changelog stopped at `version 2.3.0`; no `2.4.0` entry was ever written. |
-| C7 | Half true. The README paragraph about the Map form was added — documenting a helper that was simultaneously being deleted. |
+| Row | Correction                                                                                                                                                        |
+|-----|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| B4  | Not fixed. `runCommand(Map, String)` with its CPS closures and unquoted values is what the file at `HEAD` still contained; the described rewrite existed nowhere. |
+| B5  | Not fixed. The file's own changelog stopped at `version 2.3.0`; no `2.4.0` entry was ever written.                                                                |
+| C7  | Half true. The README paragraph about the Map form was added — documenting a helper that was simultaneously being deleted.                                        |
 
 `smi-jenkinsfile -b develop → SUCCESS` in that round's header could not have been re-run against the tree as it stood
 either: with no `Jenkinsfile`, there is nothing for the runner to execute.
@@ -583,8 +583,8 @@ either: with no `Jenkinsfile`, there is nothing for the runner to execute.
 ### F1. High — the build was undefined while three documents described it
 
 `Jenkinsfile` (513 lines) was staged for deletion, and `README.md` still documented it across ~25 lines — the same
-uncommitted changeset that deleted it *added* prose about its internals. Every sibling project
-(`setmy.info-python`, `setmy.info-js`) has one, and `jenkinsfile-starter` is the org template, so this was accidental
+uncommitted changeset that deleted it *added* prose about its internals. Every sibling project (`setmy.info-python`,
+`setmy.info-js`) has one, and `jenkinsfile-starter` is the org template, so this was accidental
 rather than a migration.
 
 **Fixed** — restored as `version 3.0.0`, re-synced stage for stage and step for step to `jenkinsfile-starter` 1.2.0,
@@ -592,11 +592,11 @@ and made declarative: the file now adds **no function** to the starter's own `ru
 constructs that were there are gone, each replaced by something that is either a declarative directive or part of the
 build (see F2, F3, F4). Verified with `smi-jenkinsfile` on three branches:
 
-| Branch | Selected |
-|--------|----------|
-| `develop` | Build, Snapshot, Snapshot reports, deploy `dev` + `test` — SUCCESS |
-| `master` | Build, Release reports, deploy `live`, Tag; Release only with `HEX_API_KEY` set — SUCCESS |
-| `hotfix-1` | Build, deploy `test` + `prelive`; no publish, no `dev`, no `live`, no tag — SUCCESS |
+| Branch     | Selected                                                                                  |
+|------------|-------------------------------------------------------------------------------------------|
+| `develop`  | Build, Snapshot, Snapshot reports, deploy `dev` + `test` — SUCCESS                        |
+| `master`   | Build, Release reports, deploy `live`, Tag; Release only with `HEX_API_KEY` set — SUCCESS |
+| `hotfix-1` | Build, deploy `test` + `prelive`; no publish, no `dev`, no `live`, no tag — SUCCESS       |
 
 ### F2. High — `cd apps/<app> && mix test` crashed and silently wrote no report
 
@@ -672,8 +672,8 @@ parsers (`yaml_to_object/2`, `json_to_object/2`) are default-on-error — and on
 - `Config.Constants.default_override_root_keys/0`'s `@doc` describes `nil` behaviour that belongs to
   `Config.Application`'s opts, not to the function, which always returns `["smi"]`.
 - `Config.Constants.application_file_prefix/0` is exported and never called anywhere in the repo.
-- `Environment.Variables.get_boolean_environment_variable/1` documents "false when unset", but an empty string is
-  *set*, so `SMI_X=` raises rather than returning false.
+- `Environment.Variables.get_boolean_environment_variable/1` documents "false when unset", but an empty string is *set*,
+  so `SMI_X=` raises rather than returning false.
 - `docs/idea-setup.md` says `/opt/erlang/lib/elrang` (typo for `erlang`) and is linked from nothing.
 - Empty input: the plugin emits `"\n"` where the stock formatter emits `""`.
 
@@ -693,11 +693,11 @@ parsers (`yaml_to_object/2`, `json_to_object/2`) are default-on-error — and on
 **Demo apps.** The three identical copies of `demo_module_X_test.exs` are gone. Each tier now tests something only
 that tier can see:
 
-| Tier | What it is now |
-|------|----------------|
-| `test/unit/` | the module's own contribution only — its prefix, its `foo/0`, its descriptor shape. For `c` and `d` it deliberately asserts *nothing* about the sibling content, which is what keeps it a unit test without needing mocks. |
+| Tier                | What it is now                                                                                                                                                                                                                 |
+|---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `test/unit/`        | the module's own contribution only — its prefix, its `foo/0`, its descriptor shape. For `c` and `d` it deliberately asserts *nothing* about the sibling content, which is what keeps it a unit test without needing mocks.     |
 | `test/integration/` | the real supervision tree opening a real socket (`endpoint_serving_test.exs`, now in **all four** apps, ports 48901/48911/48921/48931), plus real sibling composition for `c` and `d` — the assertions the unit tier left out. |
-| `test/e2e/` | HTTP against the OTP release daemon only. The four duplicate `demo_module_X_test.exs` copies were deleted; `server_test.exs` was already the real thing. |
+| `test/e2e/`         | HTTP against the OTP release daemon only. The four duplicate `demo_module_X_test.exs` copies were deleted; `server_test.exs` was already the real thing.                                                                       |
 
 The `a` and `b` integration duplicates were deleted too: with no siblings, their integration tier is the
 supervision-tree test and nothing else. Unit modules are now namespaced (`SetmyInfo.DemoModuleA.UnitTest`, matching
@@ -724,14 +724,14 @@ three tier directories.
 
 Tier counts after the round, every app populated in every tier:
 
-| App | unit | integration | e2e |
-|-----|------|-------------|-----|
-| commons | 56 | 34 | 9 |
-| formatter | 12 | 5 | 4 |
-| demo_module_a | 3 | 1 | 3 |
-| demo_module_b | 3 | 1 | 3 |
-| demo_module_c | 4 | 4 | 4 |
-| demo_module_d | 3 | 4 | 3 |
+| App           | unit | integration | e2e |
+|---------------|------|-------------|-----|
+| commons       | 56   | 34          | 9   |
+| formatter     | 12   | 5           | 4   |
+| demo_module_a | 3    | 1           | 3   |
+| demo_module_b | 3    | 1           | 3   |
+| demo_module_c | 4    | 4           | 4   |
+| demo_module_d | 3    | 4           | 3   |
 
 ### F6 — the parser contract is documented as it actually behaves
 
@@ -747,14 +747,14 @@ sides, YAML garbage becoming a scalar, and the JSON `post_actions` hooks, which 
 
 ### F7 — the small mismatches
 
-| Finding | Fix |
-|---------|-----|
-| `Arguments.Parser` moduledoc said "Two deliberate differences", listed three | says three |
-| `Config.Constants.default_override_root_keys/0` `@doc` described `nil` behaviour the function never has | reworded to describe the function, and to attribute `nil` to `Config.Application`'s option |
-| `Config.Constants.application_file_prefix/0` exported but never called | `application_file_prefixes/0` now calls it, so the published constant is live rather than dead |
-| `Environment.Variables.get_boolean_environment_variable/1` documented "false when unset" | states that `SMI_X=` is *set*, takes the parsing path and raises, and contrasts it with the int/float/JSON readers that return a default |
-| `docs/idea-setup.md` said `/opt/erlang/lib/elrang`, linked from nothing | rewritten (typo fixed, how to find the real paths, a warning not to let IDEA reformat Elixir) and linked from the README's Getting started |
-| plugin emitted `"\n"` for an empty file where stock emits `""` | `format/2` returns stock unchanged when there is no code, so the plugin is never the reason a blank file changed; covered by a unit test over `""`, `"\n"` and `"   \n\n"` |
+| Finding                                                                                                 | Fix                                                                                                                                                                        |
+|---------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `Arguments.Parser` moduledoc said "Two deliberate differences", listed three                            | says three                                                                                                                                                                 |
+| `Config.Constants.default_override_root_keys/0` `@doc` described `nil` behaviour the function never has | reworded to describe the function, and to attribute `nil` to `Config.Application`'s option                                                                                 |
+| `Config.Constants.application_file_prefix/0` exported but never called                                  | `application_file_prefixes/0` now calls it, so the published constant is live rather than dead                                                                             |
+| `Environment.Variables.get_boolean_environment_variable/1` documented "false when unset"                | states that `SMI_X=` is *set*, takes the parsing path and raises, and contrasts it with the int/float/JSON readers that return a default                                   |
+| `docs/idea-setup.md` said `/opt/erlang/lib/elrang`, linked from nothing                                 | rewritten (typo fixed, how to find the real paths, a warning not to let IDEA reformat Elixir) and linked from the README's Getting started                                 |
+| plugin emitted `"\n"` for an empty file where stock emits `""`                                          | `format/2` returns stock unchanged when there is no code, so the plugin is never the reason a blank file changed; covered by a unit test over `""`, `"\n"` and `"   \n\n"` |
 
 ### Verification
 

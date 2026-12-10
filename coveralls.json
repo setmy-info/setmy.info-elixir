@@ -1,13 +1,13 @@
 {
-  "coverage_options": {
-    "output_dir": "cover/",
-    "minimum_coverage": 90
-  },
-  "skip_files": [
-    "lib/setmy_info/demo_module_[a-d]/application.ex",
-    "lib/setmy_info/demo_module_[a-d]/web.ex"
-  ],
-  "terminal_options": {
-    "print_files": true
-  }
+    "coverage_options": {
+        "output_dir": "cover/",
+        "minimum_coverage": 90
+    },
+    "skip_files": [
+        "lib/setmy_info/demo_module_[a-d]/application.ex",
+        "lib/setmy_info/demo_module_[a-d]/web.ex"
+    ],
+    "terminal_options": {
+        "print_files": true
+    }
 }

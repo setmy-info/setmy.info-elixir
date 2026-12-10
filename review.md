@@ -5,17 +5,16 @@ reviewed as `adr-00465-elixir-tools.md`, renumbered because ADR-0045 was already
 
 ## Status of the fixes
 
-| Item          | Status                                                                                                   |
-|---------------|----------------------------------------------------------------------------------------------------------|
-| M1            | Done: `SetmyInfo.Commons.Web.SecurityHeaders`, first plug of every demo pipeline; checked on the release in demo_module_a's e2e test. |
-| M2            | Done: `SetmyInfo.Commons.Web.Endpoint`. Bind address, timeouts and limits come from config; `SETMY_INFO_HTTP_BIND`. HTTPS is prepared but off: uncomment the block in `config/runtime.exs` and set the certificate variables (README "HTTP edge"). Tested by hand: TLS 1.3 with HSTS served, TLS 1.1 and plain HTTP refused. |
-| M3            | Done as a README rule; the `Plug.Parsers` line with `:length` is prepared, commented out, in each `web.ex`. |
-| G4            | Done: unit sandboxing added; the BEAM (JIT, TCP, child processes, `:crypto`) was checked to run under it. |
-| Section 3     | Done: added to the ADR as rows.                                                                          |
-| Section 4     | Done: number, Context, Notes, Rationale, Consequences, Phoenix, JSON preferred choice.                   |
-| M6 (T-00004)  | Done along the way: the release start wait is now at least 30 s.                                         |
-| G1–G3, G5, G6, O1–O4 | Open. G1 partly: the endpoint and headers are shared now, the four `application.ex`/`web.ex` files remain. |
-
+| Item                 | Status                                                                                                                                                                                                                                                                                                                       |
+|----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| M1                   | Done: `SetmyInfo.Commons.Web.SecurityHeaders`, first plug of every demo pipeline; checked on the release in demo_module_a's e2e test.                                                                                                                                                                                        |
+| M2                   | Done: `SetmyInfo.Commons.Web.Endpoint`. Bind address, timeouts and limits come from config; `SETMY_INFO_HTTP_BIND`. HTTPS is prepared but off: uncomment the block in `config/runtime.exs` and set the certificate variables (README "HTTP edge"). Tested by hand: TLS 1.3 with HSTS served, TLS 1.1 and plain HTTP refused. |
+| M3                   | Done as a README rule; the `Plug.Parsers` line with `:length` is prepared, commented out, in each `web.ex`.                                                                                                                                                                                                                  |
+| G4                   | Done: unit sandboxing added; the BEAM (JIT, TCP, child processes, `:crypto`) was checked to run under it.                                                                                                                                                                                                                    |
+| Section 3            | Done: added to the ADR as rows.                                                                                                                                                                                                                                                                                              |
+| Section 4            | Done: number, Context, Notes, Rationale, Consequences, Phoenix, JSON preferred choice.                                                                                                                                                                                                                                       |
+| M6 (T-00004)         | Done along the way: the release start wait is now at least 30 s.                                                                                                                                                                                                                                                             |
+| G1–G3, G5, G6, O1–O4 | Open. G1 partly: the endpoint and headers are shared now, the four `application.ex`/`web.ex` files remain.                                                                                                                                                                                                                   |
 
 Scope: the umbrella as it is on `develop` (8 apps: `commons`, `cryptography`, `executor`, `formatter`,
 `demo_module_a..d`), its `config/`, `mix.exs`, `rpm/` and `src/main/sh/`. `incubation/` is a sandbox and is only
@@ -38,23 +37,24 @@ and the quality and test tool chain. The ADR should either add them or say expli
 
 ## 1. Compliance per ADR row
 
-Status: ✅ follows the preferred choice · ☑️ follows the documented alternative · ⚠️ partly · ❌ does not follow · — not used yet.
+Status: ✅ follows the preferred choice · ☑️ follows the documented alternative · ⚠️ partly · ❌ does not follow · — not
+used yet.
 
-| ADR area                      | ADR preferred choice                   | In this repo                                                                                                                         | Status |
-|-------------------------------|----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
-| Build & Packaging             | `mix` + `mix release`                  | Test releases for the integration and e2e tiers (`mix.exs` `releases/0`). Installed as compiled `ebin` + `sys.config`, started by `elixir` under `systemd` (`rpm/`, `smi-elixir-start`). | ☑️ |
-| HTTP Server & TLS             | `Plug.Cowboy` with HTTPS/SSL options   | `Plug.Cowboy`, `scheme: :http`, bound to `127.0.0.1`. No TLS settings, no timeouts.                                                  | ⚠️ |
-| Routing & REST                | `Plug.Router`                          | `Plug.Builder` + `Plug.Static`. There is no REST yet.                                                                                | — |
-| Security headers, body limits | `Plug` headers + `Plug.Parsers :length` | Neither (no HSTS / `X-Content-Type-Options` / `X-Frame-Options`). No body parsing, so no limit is needed yet.                        | ❌ (headers) |
-| JSON Processing               | `Jason`                                | Stdlib `JSON` (OTP `:json`), the ADR's alternative. The reason is in `commons/json/parser.ex`. `jason` is only a transitive dependency of dev tools. | ☑️ |
-| Data Validation               | `Ecto.Changeset` (schemaless)          | Not used. Config values are cast by hand (`String.Operations.to_int/2`...).                                                          | — |
-| GraphQL                       | `Absinthe`                             | Not used.                                                                                                                            | — |
-| Lifecycle Management          | OTP `Application` + `Supervisor`       | Every demo app has an `Application` with a `:one_for_one` supervisor. The executor uses `Task` and ports, not long-lived processes.  | ✅ |
-| Configuration & Profiles      | `config/runtime.exs` + env variables   | `config/runtime.exs` (log level, serve flag) + env. Also `commons` Spring Boot style YAML layers (yaml_elixir, `SMI_*`, `--smi-*`). | ✅ (+ extra layer, see G3) |
-| CLI Arguments                 | `OptionParser`                         | `commons/arguments/parser.ex` wraps `OptionParser`. `DemoModuleA.Cli` matches `argv` by hand.                                        | ✅ |
-| Database / pool / migrations / target DB | `Ecto.Repo`, `DBConnection`, `Ecto.Migrator`, PostgreSQL | Not used.                                                                                                     | — |
-| Secondary Formats             | `yaml_elixir`                          | `yaml_elixir`. Keys stay strings, with no atom creation (documented in `yaml/parser.ex`).                                            | ✅ |
-| Rate Limiting                 | ETS + `nftables`                       | Nothing in the app (it is local-only now). The `nftables` configuration project exists separately.                                   | — |
+| ADR area                                 | ADR preferred choice                                     | In this repo                                                                                                                                                                             | Status                     |
+|------------------------------------------|----------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------|
+| Build & Packaging                        | `mix` + `mix release`                                    | Test releases for the integration and e2e tiers (`mix.exs` `releases/0`). Installed as compiled `ebin` + `sys.config`, started by `elixir` under `systemd` (`rpm/`, `smi-elixir-start`). | ☑️                         |
+| HTTP Server & TLS                        | `Plug.Cowboy` with HTTPS/SSL options                     | `Plug.Cowboy`, `scheme: :http`, bound to `127.0.0.1`. No TLS settings, no timeouts.                                                                                                      | ⚠️                         |
+| Routing & REST                           | `Plug.Router`                                            | `Plug.Builder` + `Plug.Static`. There is no REST yet.                                                                                                                                    | —                          |
+| Security headers, body limits            | `Plug` headers + `Plug.Parsers :length`                  | Neither (no HSTS / `X-Content-Type-Options` / `X-Frame-Options`). No body parsing, so no limit is needed yet.                                                                            | ❌ (headers)               |
+| JSON Processing                          | `Jason`                                                  | Stdlib `JSON` (OTP `:json`), the ADR's alternative. The reason is in `commons/json/parser.ex`. `jason` is only a transitive dependency of dev tools.                                     | ☑️                         |
+| Data Validation                          | `Ecto.Changeset` (schemaless)                            | Not used. Config values are cast by hand (`String.Operations.to_int/2`...).                                                                                                              | —                          |
+| GraphQL                                  | `Absinthe`                                               | Not used.                                                                                                                                                                                | —                          |
+| Lifecycle Management                     | OTP `Application` + `Supervisor`                         | Every demo app has an `Application` with a `:one_for_one` supervisor. The executor uses `Task` and ports, not long-lived processes.                                                      | ✅                         |
+| Configuration & Profiles                 | `config/runtime.exs` + env variables                     | `config/runtime.exs` (log level, serve flag) + env. Also `commons` Spring Boot style YAML layers (yaml_elixir, `SMI_*`, `--smi-*`).                                                      | ✅ (+ extra layer, see G3) |
+| CLI Arguments                            | `OptionParser`                                           | `commons/arguments/parser.ex` wraps `OptionParser`. `DemoModuleA.Cli` matches `argv` by hand.                                                                                            | ✅                         |
+| Database / pool / migrations / target DB | `Ecto.Repo`, `DBConnection`, `Ecto.Migrator`, PostgreSQL | Not used.                                                                                                                                                                                | —                          |
+| Secondary Formats                        | `yaml_elixir`                                            | `yaml_elixir`. Keys stay strings, with no atom creation (documented in `yaml/parser.ex`).                                                                                                | ✅                         |
+| Rate Limiting                            | ETS + `nftables`                                         | Nothing in the app (it is local-only now). The `nftables` configuration project exists separately.                                                                                       | —                          |
 
 ## 2. Findings
 
@@ -151,15 +151,15 @@ Both are security relevant on a public edge. See section 3.
 
 Either add them to the ADR table or state that the ADR covers runtime libraries only.
 
-| Area                         | Used here                                                 | Suggestion for the ADR                                                                                   |
-|------------------------------|-----------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
-| Password hashing / KDF       | `argon2_elixir` (Argon2id, NIF)                           | Preferred: `argon2_elixir`. Alternative: `pbkdf2_elixir` (pure Elixir, no NIF, weaker against GPUs).      |
-| Symmetric encryption         | `:crypto` AES-256-GCM (`crypto_one_time_aead`)            | Preferred: OTP `:crypto`. No extra dependency; never `:crypto` ECB/CBC without MAC.                      |
-| External processes           | `executor` (`Port`, process-group kill)                   | Preferred: `System.cmd/3` / `Port` with `:spawn_executable`; never `:os.cmd/1` with user input.          |
-| Static checks & formatting   | `credo`, `dialyxir`, `formatter` (4-space plugin)         | List as the standard quality gate.                                                                       |
-| Security checks              | `sobelow`, `mix_audit` (`mix security`, report-only in CI) | List; decide whether findings may fail a build (today: report only).                                     |
-| Tests & reports              | ExUnit tags (tiers), `excoveralls`, `junit_formatter`, `sbom`, `ex_doc` | List; `sbom` matters for the supply chain at the public edge.                                |
-| Packaging for Hex            | `hex` (libraries only)                                    | State which apps are libraries (published) and which are services (RPM).                                 |
+| Area                       | Used here                                                               | Suggestion for the ADR                                                                               |
+|----------------------------|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| Password hashing / KDF     | `argon2_elixir` (Argon2id, NIF)                                         | Preferred: `argon2_elixir`. Alternative: `pbkdf2_elixir` (pure Elixir, no NIF, weaker against GPUs). |
+| Symmetric encryption       | `:crypto` AES-256-GCM (`crypto_one_time_aead`)                          | Preferred: OTP `:crypto`. No extra dependency; never `:crypto` ECB/CBC without MAC.                  |
+| External processes         | `executor` (`Port`, process-group kill)                                 | Preferred: `System.cmd/3` / `Port` with `:spawn_executable`; never `:os.cmd/1` with user input.      |
+| Static checks & formatting | `credo`, `dialyxir`, `formatter` (4-space plugin)                       | List as the standard quality gate.                                                                   |
+| Security checks            | `sobelow`, `mix_audit` (`mix security`, report-only in CI)              | List; decide whether findings may fail a build (today: report only).                                 |
+| Tests & reports            | ExUnit tags (tiers), `excoveralls`, `junit_formatter`, `sbom`, `ex_doc` | List; `sbom` matters for the supply chain at the public edge.                                        |
+| Packaging for Hex          | `hex` (libraries only)                                                  | State which apps are libraries (published) and which are services (RPM).                             |
 
 ## 4. Remarks on the ADR document itself
 

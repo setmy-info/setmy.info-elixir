@@ -2,7 +2,8 @@
 
 Monorepo for Elixir, Erlang modules, libraries, applications and API-s.
 
-A plain **Mix umbrella project**: every app is its own Hex package (the libraries share one version), independently published to Hex, and
+A plain **Mix umbrella project**: every app is its own Hex package (the libraries share one version), independently
+published to Hex, and
 independently deployable as its own OTP release. There is no custom build system on top of Mix — the commands below are
 the ones any Elixir developer already knows.
 
@@ -42,13 +43,13 @@ runs with `--no-start` anyway, and the HTTP requests go to the release daemons b
 Every endpoint is built by `SetmyInfo.Commons.Web.Endpoint.child_spec(app, plug)` from the app's configuration, and
 every pipeline starts with `SetmyInfo.Commons.Web.SecurityHeaders`. Nothing about the edge is in code:
 
-| Setting                         | Where                                                                | Now                                   |
-|---------------------------------|----------------------------------------------------------------------|---------------------------------------|
-| port                            | `config/config.exs`                                                  | 48101 / 48111 / 48121 / 48131         |
-| bind address                    | `config/config.exs`, `SETMY_INFO_HTTP_BIND` (`config/runtime.exs`)   | `127.0.0.1`                           |
-| timeouts, connection limit      | `config/config.exs` (`protocol_options`, `max_connections`)         | idle 30 s, request 10 s, 100 requests per connection, 1024 connections |
-| HTTPS (TLS 1.3/1.2, strong ciphers) | `config/runtime.exs`, prepared and commented out                 | off: plain HTTP                       |
-| security headers                | `SecurityHeaders` plug                                               | `nosniff`, `X-Frame-Options: DENY`, referrer policy; HSTS only on HTTPS |
+| Setting                             | Where                                                              | Now                                                                     |
+|-------------------------------------|--------------------------------------------------------------------|-------------------------------------------------------------------------|
+| port                                | `config/config.exs`                                                | 48101 / 48111 / 48121 / 48131                                           |
+| bind address                        | `config/config.exs`, `SETMY_INFO_HTTP_BIND` (`config/runtime.exs`) | `127.0.0.1`                                                             |
+| timeouts, connection limit          | `config/config.exs` (`protocol_options`, `max_connections`)        | idle 30 s, request 10 s, 100 requests per connection, 1024 connections  |
+| HTTPS (TLS 1.3/1.2, strong ciphers) | `config/runtime.exs`, prepared and commented out                   | off: plain HTTP                                                         |
+| security headers                    | `SecurityHeaders` plug                                             | `nosniff`, `X-Frame-Options: DENY`, referrer policy; HSTS only on HTTPS |
 
 **Turning HTTPS on** takes two steps, both prepared:
 
@@ -107,12 +108,15 @@ Everything here runs from the command line and needs no IDE. For IntelliJ IDEA t
 [`docs/idea-setup.md`](docs/idea-setup.md).
 
 `mix deps.upgrade` only moves `mix.lock`, within the requirements. A dependency marked "Update not possible" needs its
-requirement raised (e.g. `~> 1.7` → `~> 2.0`) by hand in the `mix.exs` that declares it, then another `mix deps.upgrade`.
+requirement raised (e.g. `~> 1.7` → `~> 2.0`) by hand in the `mix.exs` that declares it, then another
+`mix deps.upgrade`.
 Run `mix quality` and `mix test.all` before committing the new `mix.lock`.
 
 Indentation is **4 spaces**, like the rest of setmy.info (`.editorconfig`). Elixir's formatter has no width option and
-always emits 2, so the `formatter` app (`apps/formatter`) is a `mix format` plugin (`SetmyInfo.Elixir.Formatter.FourSpaces`,
-unit tested in `apps/formatter/test/unit/`) that runs the stock formatter and then widens each nesting level to 4 — alignment
+always emits 2, so the `formatter` app (`apps/formatter`) is a `mix format` plugin
+(`SetmyInfo.Elixir.Formatter.FourSpaces`,
+unit tested in `apps/formatter/test/unit/`) that runs the stock formatter and then widens each nesting level to 4 —
+alignment
 of wrapped continuation lines and the contents of heredocs and multi-line strings are left exactly as they are, and if
 widening would change a file's AST the file is left at 2 spaces with a warning rather than corrupted — except under
 `FOUR_SPACES_STRICT=1` (CI and the pre-commit hook), where that fallback fails the run so no file can slip through the
@@ -281,7 +285,8 @@ text = SetmyInfo.Commons.String.Operations.binary_to_text!(content)          # !
 ```
 
 `random_bytes/0,1` is the main name for secure random bytes (`:crypto.strong_rand_bytes/1`); `srand/0,1`, `srand32/0`
-and `srand64/0` delegate to it. `argon2_elixir` is a C NIF: building needs a C compiler and `make`, also on the CI agent.
+and `srand64/0` delegate to it. `argon2_elixir` is a C NIF: building needs a C compiler and `make`, also on the CI
+agent.
 
 The pepper and master keys are generated once per system into a file, and a salt the same way:
 
@@ -296,7 +301,8 @@ The two named functions are `generate_key_file/2` (`generate_master_key_file/2` 
 `generate_key_file/2`), which returns `{:ok, path}` or `{:error, reason}`. The file is created new with mode `0600`:
 an existing file is never overwritten (`{:error, :eexist}`), because replacing the pepper or a master key makes
 everything derived from it or wrapped under it unreadable. A hex file has no trailing newline:
-`Base.decode16!(File.read!(path), case: :lower)` gives the bytes back. The tests are in `test/integration/key_file_test.exs`.
+`Base.decode16!(File.read!(path), case: :lower)` gives the bytes back. The tests are in
+`test/integration/key_file_test.exs`.
 
 ## Tests
 
@@ -424,16 +430,16 @@ mix quality            # the code quality checks below, in order, as one gate
 mix security           # the security checks below (sobelow, audit)
 ```
 
-| Command                            | Tool                        | What it checks                                        |
-|------------------------------------|-----------------------------|-------------------------------------------------------|
-| `mix format --check-formatted`     | Elixir formatter            | formatting                                            |
-| `mix compile --warnings-as-errors` | compiler                    | warnings, type errors                                 |
-| `mix credo --strict`               | Credo                       | style, consistency, refactoring opportunities         |
-| `mix dialyzer`                     | Dialyxir                    | success typing, across the whole umbrella             |
-| `mix xref.cycles`                  | `mix xref`                  | module dependency cycles (none allowed)               |
+| Command                            | Tool                        | What it checks                                            |
+|------------------------------------|-----------------------------|-----------------------------------------------------------|
+| `mix format --check-formatted`     | Elixir formatter            | formatting                                                |
+| `mix compile --warnings-as-errors` | compiler                    | warnings, type errors                                     |
+| `mix credo --strict`               | Credo                       | style, consistency, refactoring opportunities             |
+| `mix dialyzer`                     | Dialyxir                    | success typing, across the whole umbrella                 |
+| `mix xref.cycles`                  | `mix xref`                  | module dependency cycles (none allowed)                   |
 | `mix test.tiers`                   | this repo                   | every test file's `@moduletag` matches its tier directory |
-| `mix sobelow` (in `mix security`)  | Sobelow                     | static security analysis, per app                     |
-| `mix audit` (in `mix security`)    | mix_audit + `mix hex.audit` | dependency vulnerability advisories, retired packages |
+| `mix sobelow` (in `mix security`)  | Sobelow                     | static security analysis, per app                         |
+| `mix audit` (in `mix security`)    | mix_audit + `mix hex.audit` | dependency vulnerability advisories, retired packages     |
 
 All of them are **gates** — each fails on a finding. Jenkins runs `mix security` **report-only**: its findings are in
 the log, but they never fail the build (mix_audit downloads its advisory database on every run, so a newly published
@@ -475,7 +481,8 @@ in `mix.exs` for `mix hex.audit` (Hex's own advisory database is broader, so it 
 
 ## Publishing — one package per app
 
-Every app can be packaged for Hex, but only the libraries `commons`, `cryptography`, `executor` and `formatter` are published; the demo apps
+Every app can be packaged for Hex, but only the libraries `commons`, `cryptography`, `executor` and `formatter` are
+published; the demo apps
 are packaged to test the build and never published. From the umbrella root:
 
 ```sh
@@ -540,19 +547,21 @@ The file is **declarative**, and adds no function to the starter's own `runComma
 starter needs because `sh` and `bat` are different steps. Where the previous version reached for Groovy, the work now
 happens either in a declarative directive or in the build itself:
 
-| Was | Is now |
-|-----|--------|
-| `runCommand(Map, String)` building a per-platform environment prefix | the `environment` block, and Mix tasks that set what only they need |
-| `JUNIT_REPORT_FILE` passed per tier by CI | derived from the invoked task in `config/test.exs` (see "Tests") |
-| `HEX_BUILD=1` prefixed onto the packaging commands | `mix package` / `mix package.publish` set it for their own subprocesses |
-| a `publishPackages()` helper wrapping an `if` | `when { expression { env.HEX_API_KEY } }` on the Release stage |
-| `MIX_ENV=test mix compile` (Bourne-shell syntax, breaks under `bat`) | `mix test.compile`, whose env comes from `preferred_envs` |
+| Was                                                                  | Is now                                                                  |
+|----------------------------------------------------------------------|-------------------------------------------------------------------------|
+| `runCommand(Map, String)` building a per-platform environment prefix | the `environment` block, and Mix tasks that set what only they need     |
+| `JUNIT_REPORT_FILE` passed per tier by CI                            | derived from the invoked task in `config/test.exs` (see "Tests")        |
+| `HEX_BUILD=1` prefixed onto the packaging commands                   | `mix package` / `mix package.publish` set it for their own subprocesses |
+| a `publishPackages()` helper wrapping an `if`                        | `when { expression { env.HEX_API_KEY } }` on the Release stage          |
+| `MIX_ENV=test mix compile` (Bourne-shell syntax, breaks under `bat`) | `mix test.compile`, whose env comes from `preferred_envs`               |
 
 The Install stage runs `mix clean` before `mix deps.get`: it removes our own compiled apps from every environment of
 `_build`, so no umbrella sibling compiled at its old version is left, while the compiled third-party dependencies are
 kept and not compiled again. `mix clean.all` removes the whole `_build`. The Build stage runs, each on its
-own `mix` line so the log names what failed: `mix compile --warnings-as-errors`, `mix test.compile`, `mix test.unit`, `mix test.integration`, `mix format --check-formatted`,
-`mix quality`, `mix security` (report-only), `mix reports`, `mix test.e2e`, `mix package`. The integration and e2e tiers bracket themselves with
+own `mix` line so the log names what failed: `mix compile --warnings-as-errors`, `mix test.compile`, `mix test.unit`,
+`mix test.integration`, `mix format --check-formatted`,
+`mix quality`, `mix security` (report-only), `mix reports`, `mix test.e2e`, `mix package`. The integration and e2e tiers
+bracket themselves with
 their own pre and post phases (`lifecycle.exs`), so CI does not invoke those separately.
 
 Formatting is never *done* here. `mix format` rewrites files, and reformatting on the build server would leave changes
@@ -581,17 +590,18 @@ tags — merging it to `master` is what does that, through the normal master bui
 
 The umbrella is installed as its compiled apps (`MIX_ENV=live`), one directory per app like any Erlang
 library, and run by the Elixir and Erlang installed on the machine (`/opt/elixir`, `/opt/erlang`), as the
-user `microservice` of setmy-info-scripts. No OTP release. The RPMs declare no dependencies. One package per environment, as in the other
+user `microservice` of setmy-info-scripts. No OTP release. The RPMs declare no dependencies. One package per
+environment, as in the other
 setmy.info projects; the two conflict:
 
-| Package                  | Machines                                  | `machine.env`                              |
-|--------------------------|-------------------------------------------|--------------------------------------------|
-| `setmy-info-elixir`      | LIVE                                      | `machine-live.env`: `SMI_PROFILES=live`    |
-| `setmy-info-elixir-test` | TEST                                      | `machine-test.env`: `SMI_PROFILES=test`    |
+| Package                  | Machines | `machine.env`                           |
+|--------------------------|----------|-----------------------------------------|
+| `setmy-info-elixir`      | LIVE     | `machine-live.env`: `SMI_PROFILES=live` |
+| `setmy-info-elixir-test` | TEST     | `machine-test.env`: `SMI_PROFILES=test` |
 
 `src/main/sh` holds the installed files, relative to `/opt/setmy.info`, as in
-setmy-info-scripts. The scripts take the paths from `elixir.sh` of setmy-info-scripts
-(`SMI_ELIXIR_LIB_DIR`, `SMI_ELIXIR_MODULES_DIR`), put `/opt/elixir/bin` and `/opt/erlang/bin` first on
+setmy-info-scripts. The scripts take the paths from `elixir.sh` of setmy-info-scripts (`SMI_ELIXIR_LIB_DIR`,
+`SMI_ELIXIR_MODULES_DIR`), put `/opt/elixir/bin` and `/opt/erlang/bin` first on
 the `PATH`, put the modules on the code path with `ERL_LIBS` and run the installed `elixir` with the
 build's `sys.config` (`config.exs` + `live.exs`, written by `rpm/Makefile`). A script runs compiled code
 (`elixir -e 'Some.Module.main(System.argv())'`) or a `.exs` script (`elixir some-script.exs`) the same way:
@@ -613,7 +623,8 @@ build's `sys.config` (`config.exs` + `live.exs`, written by `rpm/Makefile`). A s
   with `-<app> serve true` (in `live.exs` no app serves) and, when set, `-logger level
   $SETMY_INFO_LOG_LEVEL`, then applies `config/runtime.exs` (bind address, HTTPS; see "HTTP edge");
   systemd loads the env files. The unit is sandboxed (no capabilities, read-only system, restricted
-  address families and system calls); `MemoryDenyWriteExecute` is left out because the BEAM JIT needs it. `%post` enables and restarts the apps in
+  address families and system calls); `MemoryDenyWriteExecute` is left out because the BEAM JIT needs it. `%post`
+  enables and restarts the apps in
   `%global services` of the spec.
 - **CLI tools**: a module with `main/1` returning the exit status, plus a copy of
   `src/main/sh/bin/smi-demo-module-a` naming it, listed in `%install` and `%files` of both specs.
