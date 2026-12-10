@@ -44,7 +44,11 @@ defmodule SetmyInfo.Cryptography.DataFileTest do
         assert :error = StringOperations.binary_to_text(bytes)
     end
 
-    test "returns the File.read error for a missing file", %{master_key: key, wrapped_dek: wrapped, dir: dir} do
+    test "returns the File.read error for a missing file", %{
+        master_key: key,
+        wrapped_dek: wrapped,
+        dir: dir
+    } do
         assert {:error, :enoent} =
                  Cryptography.decrypt_data_file(Path.join(dir, "missing.enc"), key, wrapped)
     end

@@ -280,7 +280,9 @@ defmodule SetmyInfo.Elixir.MixProject do
 
         Path.join(__DIR__, "_build/*")
         |> Path.wildcard()
-        |> Enum.flat_map(fn env -> [Path.join(env, "consolidated") | Enum.map(own_apps, &Path.join([env, "lib", &1]))] end)
+        |> Enum.flat_map(fn env ->
+            [Path.join(env, "consolidated") | Enum.map(own_apps, &Path.join([env, "lib", &1]))]
+        end)
         |> Enum.each(&File.rm_rf!/1)
     end
 

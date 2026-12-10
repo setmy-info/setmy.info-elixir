@@ -85,6 +85,7 @@ mix compile
 mix test.compile
 mix test.unit
 mix test.integration
+mix format
 mix format --check-formatted
 mix quality
 mix security

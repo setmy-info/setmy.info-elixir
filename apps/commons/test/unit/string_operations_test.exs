@@ -264,7 +264,10 @@ defmodule SetmyInfo.Commons.String.OperationsTest do
                 Operations.binary_to_text!(<<0xFF, 0xFE>>)
             end
 
-            assert_raise ArgumentError, ~r/not valid UTF-8/, fn -> Operations.text_to_binary!(<<0x80>>) end
+            assert_raise ArgumentError, ~r/not valid UTF-8/, fn ->
+                Operations.text_to_binary!(<<0x80>>)
+            end
+
             assert_raise ArgumentError, fn -> Operations.text_to_binary!([0xD800]) end
         end
     end

@@ -412,7 +412,7 @@ defmodule SetmyInfo.Cryptography do
         {:ok, text} = SetmyInfo.Commons.String.Operations.binary_to_text(content)
     """
     @spec decrypt_data_file(Path.t(), binary(), binary(), [data_option()]) ::
-              {:ok, binary()} | {:error, File.posix()} | :error
+            {:ok, binary()} | {:error, File.posix()} | :error
     def decrypt_data_file(path, master_key, wrapped_dek, opts \\ []) do
         with {:ok, envelope} <- File.read(path) do
             decrypt_data(master_key, wrapped_dek, envelope, opts)
