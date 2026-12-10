@@ -56,6 +56,8 @@ defmodule SetmyInfo.Cryptography do
     @min_user_kek_length 16
     @min_salt_length 16
     @min_pepper_length 32
+    @dek_sys_aad "dek_sys_v1"
+    @data_aad "data_v1"
 
     # Argon2id with RFC 9106's second recommended parameter set (64 MiB,
     # 3 passes, 4 lanes). These numbers are part of every derived key: change
@@ -347,6 +349,73 @@ defmodule SetmyInfo.Cryptography do
 
             _malformed ->
                 :error
+        end
+    end
+
+    @type data_option :: {:dek_aad, binary()} | {:data_aad, binary()}
+
+    @doc """
+    Unwraps the DEK: decrypts `wrapped_dek` with the 32-byte `master_key`
+    and `aad` (default `"dek_sys_v1"`). Returns `{:ok, dek}`, or `:error`
+    for a wrong key, a wrong `aad` or a damaged envelope.
+
+        wrapped_dek_sys = aes_256_gcm_encrypt(master_key, dek, "dek_sys_v1")
+        {:ok, ^dek} = unwrap_dek(master_key, wrapped_dek_sys)
+    """
+    @spec unwrap_dek(binary(), binary(), binary()) :: {:ok, binary()} | :error
+    def unwrap_dek(master_key, wrapped_dek, aad \\ @dek_sys_aad),
+        do: aes_256_gcm_decrypt(master_key, wrapped_dek, aad)
+
+    @doc """
+    Decrypts the data `envelope` with the DEK unwrapped from `wrapped_dek`
+    by `master_key`: `unwrap_dek/3`, then `aes_256_gcm_decrypt/3`. Returns
+    `{:ok, content}` - a binary, as the content can be text or anything
+    else - or `:error` when either step fails, without saying which.
+
+    Options, both in one keyword list:
+
+      * `:dek_aad` - the AAD of `wrapped_dek`, default `"dek_sys_v1"`
+      * `:data_aad` - the AAD of `envelope`, default `"data_v1"`
+
+    The defaults match `smi-pki-data-encrypt`:
+
+        {:ok, content} = decrypt_data(master_key, wrapped_dek_sys, envelope)
+        {:ok, content} = decrypt_data(master_key, wrapped_dek_sys, envelope, data_aad: "invoice_v1")
+        {:ok, content} = decrypt_data(master_key, wrapped, envelope, dek_aad: "dek_v2", data_aad: "data_v2")
+
+    For text, `SetmyInfo.Commons.String.Operations.binary_to_text/1` checks
+    that the content is UTF-8. Raises `ArgumentError` for a key that is not
+    32 bytes, a non-binary input or an unknown option.
+    """
+    @spec decrypt_data(binary(), binary(), binary(), [data_option()]) :: {:ok, binary()} | :error
+    def decrypt_data(master_key, wrapped_dek, envelope, opts \\ []) do
+        options = Keyword.validate!(opts, dek_aad: @dek_sys_aad, data_aad: @data_aad)
+
+        with {:ok, dek} <- unwrap_dek(master_key, wrapped_dek, options[:dek_aad]) do
+            aes_256_gcm_decrypt(dek, envelope, options[:data_aad])
+        end
+    end
+
+    @doc """
+    `decrypt_data/4` of the encrypted file at `path`, for example a
+    `hello.txt.enc` of `smi-pki-data-encrypt` or `smi-pki-data-encrypt-dir`.
+    `master_key` and `wrapped_dek` are the binaries themselves, not file
+    names: a service holds the master key in memory and reads the wrapped
+    DEK from its store. Nothing is written, the plaintext and the DEK stay
+    in memory.
+
+    Returns `{:ok, content}` (a binary), `{:error, reason}` when the file
+    cannot be read (`:enoent`, `:eacces`, ... as `File.read/1` gives), or
+    `:error` when decrypting fails. Takes the options of `decrypt_data/4`.
+
+        {:ok, content} = decrypt_data_file("hello.txt.enc", master_key, wrapped_dek_sys)
+        {:ok, text} = SetmyInfo.Commons.String.Operations.binary_to_text(content)
+    """
+    @spec decrypt_data_file(Path.t(), binary(), binary(), [data_option()]) ::
+              {:ok, binary()} | {:error, File.posix()} | :error
+    def decrypt_data_file(path, master_key, wrapped_dek, opts \\ []) do
+        with {:ok, envelope} <- File.read(path) do
+            decrypt_data(master_key, wrapped_dek, envelope, opts)
         end
     end
 

@@ -191,4 +191,86 @@ defmodule SetmyInfo.Commons.String.Operations do
     def nil_to_default(text, default_text \\ @empty_string)
     def nil_to_default(nil, default_text), do: default_text
     def nil_to_default(text, _default_text), do: text
+
+    @doc """
+    Returns the `binary` as UTF-8 text: `{:ok, text}` when it is valid
+    UTF-8, `:error` otherwise (binary content, or text in another encoding).
+    A leading UTF-8 byte order mark is removed. Elixir strings are UTF-8
+    binaries, so valid content is returned as it is, nothing is converted.
+
+        iex> SetmyInfo.Commons.String.Operations.binary_to_text("Hello World!\\n")
+        {:ok, "Hello World!\\n"}
+
+        iex> SetmyInfo.Commons.String.Operations.binary_to_text(<<0xEF, 0xBB, 0xBF, "Tere">>)
+        {:ok, "Tere"}
+
+        iex> SetmyInfo.Commons.String.Operations.binary_to_text(<<0xFF, 0xFE>>)
+        :error
+    """
+    @spec binary_to_text(binary()) :: {:ok, String.t()} | :error
+    def binary_to_text(<<0xEF, 0xBB, 0xBF, rest::binary>>), do: valid_text(rest)
+    def binary_to_text(binary) when is_binary(binary), do: valid_text(binary)
+
+    defp valid_text(text), do: if(String.valid?(text), do: {:ok, text}, else: :error)
+
+    @doc """
+    `binary_to_text/1` that returns the text itself, or raises
+    `ArgumentError` when the binary is not valid UTF-8.
+
+        iex> SetmyInfo.Commons.String.Operations.binary_to_text!("Hello World!")
+        "Hello World!"
+    """
+    @spec binary_to_text!(binary()) :: String.t()
+    def binary_to_text!(binary) do
+        case binary_to_text(binary) do
+            {:ok, text} -> text
+            :error -> raise ArgumentError, "binary is not valid UTF-8 text"
+        end
+    end
+
+    @doc """
+    The reverse of `binary_to_text/1`: returns `text` as UTF-8 bytes,
+    `{:ok, binary}`, ready to encrypt or write. `text` can be a string, a
+    charlist (`~c"Tere"`, as Erlang functions return) or nested chardata
+    (`["Tere, ", ~c"maailm"]`). Returns `:error` for invalid UTF-8, or a
+    code point that is not a character. No byte order mark is added.
+
+    An Elixir string is already its UTF-8 bytes, so it comes back as it is:
+    this function matters for charlists and chardata, and for checking text
+    of unknown origin.
+
+        iex> SetmyInfo.Commons.String.Operations.text_to_binary("Hello World!")
+        {:ok, "Hello World!"}
+
+        iex> SetmyInfo.Commons.String.Operations.text_to_binary(~c"Tšau")
+        {:ok, <<84, 197, 161, 97, 117>>}
+
+        iex> SetmyInfo.Commons.String.Operations.text_to_binary(<<0xFF>>)
+        :error
+    """
+    @spec text_to_binary(String.t() | charlist() | IO.chardata()) :: {:ok, binary()} | :error
+    def text_to_binary(text) when is_binary(text) or is_list(text) do
+        case :unicode.characters_to_binary(text) do
+            binary when is_binary(binary) -> {:ok, binary}
+            _invalid_or_incomplete -> :error
+        end
+    rescue
+        ArgumentError -> :error
+    end
+
+    @doc """
+    `text_to_binary/1` that returns the bytes themselves, or raises
+    `ArgumentError` for invalid UTF-8 or a code point that is not a
+    character.
+
+        iex> SetmyInfo.Commons.String.Operations.text_to_binary!(~c"Tere")
+        "Tere"
+    """
+    @spec text_to_binary!(String.t() | charlist() | IO.chardata()) :: binary()
+    def text_to_binary!(text) do
+        case text_to_binary(text) do
+            {:ok, binary} -> binary
+            :error -> raise ArgumentError, "text is not valid UTF-8 or contains an invalid code point"
+        end
+    end
 end

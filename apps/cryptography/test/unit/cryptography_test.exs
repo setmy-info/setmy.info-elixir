@@ -388,4 +388,55 @@ defmodule SetmyInfo.CryptographyTest do
             end
         end
     end
+
+    describe "unwrap_dek/3 and decrypt_data/4" do
+        setup do
+            master_key = Cryptography.random_bytes(32)
+            dek = Cryptography.random_bytes(32)
+            wrapped_dek = Cryptography.aes_256_gcm_encrypt(master_key, dek, "dek_sys_v1")
+            %{master_key: master_key, dek: dek, wrapped_dek: wrapped_dek}
+        end
+
+        test "unwrap_dek defaults to the dek_sys_v1 AAD", %{master_key: key, dek: dek, wrapped_dek: wrapped} do
+            assert {:ok, ^dek} = Cryptography.unwrap_dek(key, wrapped)
+            assert {:ok, ^dek} = Cryptography.unwrap_dek(key, wrapped, "dek_sys_v1")
+            assert :error = Cryptography.unwrap_dek(key, wrapped, "dek_user_v1")
+            assert :error = Cryptography.unwrap_dek(Cryptography.random_bytes(32), wrapped)
+        end
+
+        test "decrypts text and binary content with the default AADs",
+             %{master_key: key, dek: dek, wrapped_dek: wrapped} do
+            for content <- ["Hello World!\n", <<0, 255, 1, 254>>, ""] do
+                envelope = Cryptography.aes_256_gcm_encrypt(dek, content, "data_v1")
+                assert {:ok, ^content} = Cryptography.decrypt_data(key, wrapped, envelope)
+            end
+        end
+
+        test "takes both AADs as options", %{master_key: key, dek: dek} do
+            wrapped = Cryptography.aes_256_gcm_encrypt(key, dek, "dek_v2")
+            envelope = Cryptography.aes_256_gcm_encrypt(dek, "data", "data_v2")
+
+            assert {:ok, "data"} =
+                     Cryptography.decrypt_data(key, wrapped, envelope, dek_aad: "dek_v2", data_aad: "data_v2")
+
+            assert :error = Cryptography.decrypt_data(key, wrapped, envelope, dek_aad: "dek_v2")
+            assert :error = Cryptography.decrypt_data(key, wrapped, envelope, data_aad: "data_v2")
+        end
+
+        test "returns :error for a wrong master key, a damaged DEK or a damaged envelope",
+             %{master_key: key, dek: dek, wrapped_dek: wrapped} do
+            envelope = Cryptography.aes_256_gcm_encrypt(dek, "secret", "data_v1")
+            flip = fn <<head::binary-size(20), byte, rest::binary>> -> <<head::binary, Bitwise.bxor(byte, 1), rest::binary>> end
+
+            assert :error = Cryptography.decrypt_data(Cryptography.random_bytes(32), wrapped, envelope)
+            assert :error = Cryptography.decrypt_data(key, flip.(wrapped), envelope)
+            assert :error = Cryptography.decrypt_data(key, wrapped, flip.(envelope))
+        end
+
+        test "raises for an unknown option or a key that is not 32 bytes",
+             %{master_key: key, wrapped_dek: wrapped} do
+            assert_raise ArgumentError, fn -> Cryptography.decrypt_data(key, wrapped, "", aad: "x") end
+            assert_raise ArgumentError, fn -> Cryptography.decrypt_data("short", wrapped, "") end
+        end
+    end
 end
