@@ -42,6 +42,8 @@ apps/*/tmp/
 # SQLite databases of the local and ci profiles (example_service)
 /tmp/
 /tmp/*
+# Mix home of a CI build (Jenkinsfile MIX_HOME): its own Hex and rebar archives
+/.mix-home/
 
 /tmp/example_service-local.db
 

@@ -128,6 +128,12 @@ pipeline {
 
         SMI_PROFILES = 'ci'
 
+        // Hex and rebar of this build only: `mix local.hex --force` of a build of another
+        // branch or job on the same agent replaced the shared ~/.mix/archives in the middle
+        // of `mix package` ("Hex.Application is not available"). The package cache
+        // (HEX_HOME, ~/.hex) stays shared.
+        MIX_HOME = "${env.WORKSPACE}/.mix-home"
+
         // The RPM release number (rpm/Makefile): every build is a new package, and the
         // installed one says which build it came from.
         SMI_RPM_RELEASE = "${env.BUILD_NUMBER}"
