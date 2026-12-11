@@ -10,7 +10,7 @@ defmodule SetmyInfo.Elixir.MixProject do
     # The version of the RPMs (rpm/Makefile reads this line). `smi-new-version`
     # sets it and the library apps' versions (their Hex packages) to the same
     # value; the demo modules keep their own.
-    @version "1.7.0"
+    @version "1.8.0"
 
     @tiers [:integration, :e2e]
     @all_tiers_args ["--include", "integration", "--include", "e2e", "--no-start"]

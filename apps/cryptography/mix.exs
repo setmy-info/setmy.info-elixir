@@ -6,7 +6,7 @@ defmodule Cryptography.MixProject do
             # Not `:crypto`: that is Erlang/OTP's own application, and two
             # applications with one name cannot be loaded into one VM.
             app: :cryptography,
-            version: "1.7.0",
+            version: "1.8.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
