@@ -30,7 +30,10 @@ defmodule SetmyInfo.Boot.ApiDocs do
     alias SetmyInfo.Boot.Configuration
     alias SetmyInfo.Boot.Web
 
-    @swagger_ui_version "5"
+    # A fixed page, read when boot is compiled: nothing of a request or the configuration is in it.
+    @swagger_ui_file Path.expand("../../../priv/swagger-ui.html", __DIR__)
+    @external_resource @swagger_ui_file
+    @swagger_ui_page File.read!(@swagger_ui_file)
 
     @doc "Whether `path` (a boolean switch) is `true` in `app`'s configuration."
     @spec enabled?(atom(), String.t()) :: boolean()
@@ -42,13 +45,16 @@ defmodule SetmyInfo.Boot.ApiDocs do
         if enabled?(app, "smi.apiDocs.enabled"), do: Web.json(conn, 200, spec), else: not_found(conn)
     end
 
-    @doc "The Swagger UI page over `url` when `smi.apiDocs.enabled`, 404 otherwise."
-    @spec swagger_ui(Plug.Conn.t(), atom(), String.t()) :: Plug.Conn.t()
-    def swagger_ui(conn, app, url \\ "/v3/api-docs") do
+    @doc """
+    The Swagger UI page over `/v3/api-docs` when `smi.apiDocs.enabled`, 404
+    otherwise. A fixed page (`priv/swagger-ui.html`), Swagger UI 5 from the CDN.
+    """
+    @spec swagger_ui(Plug.Conn.t(), atom()) :: Plug.Conn.t()
+    def swagger_ui(conn, app) do
         if enabled?(app, "smi.apiDocs.enabled") do
             conn
             |> put_resp_content_type("text/html")
-            |> send_resp(200, swagger_ui_page(Atom.to_string(app), url))
+            |> send_resp(200, @swagger_ui_page)
         else
             not_found(conn)
         end
@@ -66,26 +72,4 @@ defmodule SetmyInfo.Boot.ApiDocs do
     end
 
     defp not_found(conn), do: Web.json(conn, 404, %{error: "not_found"})
-
-    defp swagger_ui_page(title, url) do
-        cdn = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@#{@swagger_ui_version}"
-
-        """
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-        <meta charset="utf-8">
-        <title>#{title} - Swagger UI</title>
-        <link rel="stylesheet" href="#{cdn}/swagger-ui.css">
-        </head>
-        <body>
-        <div id="swagger-ui"></div>
-        <script src="#{cdn}/swagger-ui-bundle.js"></script>
-        <script>
-        window.ui = SwaggerUIBundle({url: #{JSON.encode!(url)}, dom_id: "#swagger-ui", persistAuthorization: true});
-        </script>
-        </body>
-        </html>
-        """
-    end
 end

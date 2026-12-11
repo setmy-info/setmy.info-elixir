@@ -72,20 +72,22 @@ defmodule SetmyInfo.Boot.RepoTest do
         end
     end
 
+    @repos %{"postgres" => MyService.Repo.Postgres, "sqlite3" => MyService.Repo.SQLite3}
+
     describe "repo/2" do
         test "selects the repository of the configured adapter" do
             put_config(:boot_repo_postgres, %{"datasource" => %{"adapter" => "postgres"}})
             put_config(:boot_repo_sqlite, %{"datasource" => %{"adapter" => "sqlite3"}})
 
-            assert Repo.repo(MyService.Repo, :boot_repo_postgres) == MyService.Repo.Postgres
-            assert Repo.repo(MyService.Repo, :boot_repo_sqlite) == MyService.Repo.SQLite3
+            assert Repo.repo(@repos, :boot_repo_postgres) == MyService.Repo.Postgres
+            assert Repo.repo(@repos, :boot_repo_sqlite) == MyService.Repo.SQLite3
         end
 
         test "raises for another adapter" do
             put_config(:boot_repo_other, %{"datasource" => %{"adapter" => "h2"}})
 
             assert_raise ArgumentError, ~r/postgres or sqlite3, got: "h2"/, fn ->
-                Repo.repo(MyService.Repo, :boot_repo_other)
+                Repo.repo(@repos, :boot_repo_other)
             end
         end
     end

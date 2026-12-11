@@ -91,7 +91,10 @@ defmodule SetmyInfo.Boot.Repo do
 
             @doc "The repository of the configured adapter."
             @spec repo() :: module()
-            def repo, do: unquote(__MODULE__).repo(__MODULE__, @otp_app)
+            def repo do
+                repos = %{"postgres" => __MODULE__.Postgres, "sqlite3" => __MODULE__.SQLite3}
+                unquote(__MODULE__).repo(repos, @otp_app)
+            end
 
             @doc "Supervises the repository of the configured adapter."
             @spec child_spec(keyword()) :: Supervisor.child_spec()
@@ -135,21 +138,17 @@ defmodule SetmyInfo.Boot.Repo do
     end
 
     @doc """
-    The repository of `facade` (`MyService.Repo`) for the adapter configured
-    for `app`: `MyService.Repo.Postgres` or `MyService.Repo.SQLite3`.
+    The repository for the adapter configured for `app`, out of `repos`:
+    `%{"postgres" => MyService.Repo.Postgres, "sqlite3" => MyService.Repo.SQLite3}`.
     """
-    @spec repo(module(), atom()) :: module()
-    def repo(facade, app) do
-        case Configuration.get(app, @datasource <> ".adapter") do
-            "postgres" ->
-                Module.concat(facade, Postgres)
+    @spec repo(%{String.t() => module()}, atom()) :: module()
+    def repo(repos, app) do
+        adapter = Configuration.get(app, @datasource <> ".adapter")
 
-            "sqlite3" ->
-                Module.concat(facade, SQLite3)
-
-            other ->
-                raise ArgumentError,
-                      "smi.datasource.adapter must be postgres or sqlite3, got: #{inspect(other)}"
+        case repos do
+            %{^adapter => repo} -> repo
+            _other ->
+                raise ArgumentError, "smi.datasource.adapter must be postgres or sqlite3, got: #{inspect(adapter)}"
         end
     end
 

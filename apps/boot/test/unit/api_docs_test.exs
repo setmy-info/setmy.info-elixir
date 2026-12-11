@@ -30,7 +30,7 @@ defmodule SetmyInfo.Boot.ApiDocsTest do
         assert conn.status == 200
         assert ["text/html" <> _charset] = Plug.Conn.get_resp_header(conn, "content-type")
         assert conn.resp_body =~ ~s(SwaggerUIBundle({url: "/v3/api-docs")
-        assert conn.resp_body =~ "<title>boot_api_docs_on - Swagger UI</title>"
+        assert conn.resp_body =~ "<title>Swagger UI</title>"
     end
 
     test "switched off, or not exactly true, everything is 404" do

@@ -32,7 +32,7 @@ defmodule Boot.MixProject do
             name: "setmy_info_boot",
             licenses: ["MIT"],
             links: %{"GitHub" => "https://github.com/setmy-info/setmy.info-elixir"},
-            files: ["lib", "mix.exs", ".formatter.exs"]
+            files: ["lib", "priv", "mix.exs", ".formatter.exs"]
         ]
     end
 
