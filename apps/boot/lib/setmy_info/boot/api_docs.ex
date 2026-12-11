@@ -26,6 +26,7 @@ defmodule SetmyInfo.Boot.ApiDocs do
 
     import Plug.Conn
 
+    alias Absinthe.Plug.GraphiQL
     alias SetmyInfo.Boot.Configuration
     alias SetmyInfo.Boot.Web
 
@@ -60,7 +61,7 @@ defmodule SetmyInfo.Boot.ApiDocs do
     @spec graphiql(Plug.Conn.t(), atom(), term()) :: Plug.Conn.t()
     def graphiql(conn, app, graphiql_opts) do
         if enabled?(app, "smi.graphql.graphiql.enabled"),
-            do: Absinthe.Plug.GraphiQL.call(conn, graphiql_opts),
+            do: GraphiQL.call(conn, graphiql_opts),
             else: not_found(conn)
     end
 

@@ -9,6 +9,8 @@ defmodule SetmyInfo.Boot.Html.Engine do
 
     @behaviour EEx.Engine
 
+    alias SetmyInfo.Boot.Html
+
     @impl EEx.Engine
     def init(opts), do: EEx.Engine.init(opts)
 
@@ -27,7 +29,7 @@ defmodule SetmyInfo.Boot.Html.Engine do
     @impl EEx.Engine
     def handle_expr(state, "=", expr) do
         expr = Macro.prewalk(expr, &assign/1)
-        EEx.Engine.handle_expr(state, "=", quote(do: SetmyInfo.Boot.Html.escape(unquote(expr))))
+        EEx.Engine.handle_expr(state, "=", quote(do: Html.escape(unquote(expr))))
     end
 
     def handle_expr(state, marker, expr),
