@@ -41,6 +41,7 @@ cursor.session.cmd
 apps/*/tmp/
 # SQLite databases of the local and ci profiles (example_service)
 /tmp/
+/tmp/*
 
 /tmp/example_service-local.db
 
