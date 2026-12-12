@@ -26,6 +26,8 @@ no workspace-linking problem to solve the way npm/`pip` had to.
   (see "Running external commands" below). A library with no dependencies beyond the standard library.
 - `cryptography` (Hex `setmy_info_cryptography`) — **not a demo app**: key hierarchy helpers, secure random bytes and
   `USER_KEK` derivation with Argon2id (see "Key hierarchy" below). Not named `crypto`: that is OTP's own application.
+- `jwt` (Hex `setmy_info_jwt`) — **not a demo app**: JWT models, the Elixir row of
+  `java-jwt-models` (see "JWT models" below). Signatures from `cryptography` (`SetmyInfo.Cryptography.Jws`).
 - `boot` (Hex `setmy_info_boot`, not published yet) — **not a demo app**: the Spring Boot style starter of services (see
   "Services" below). A library: no supervision tree, no port.
 - `example_service` — **not a demo app**: a full stack REST and GraphQL service on `boot`, and the template of new
@@ -34,6 +36,9 @@ no workspace-linking problem to solve the way npm/`pip` had to.
 - `demo_module_b` (Hex `setmy_info_demo_module_b`) — the typed worked example: full `@spec` coverage
 - `demo_module_c` (Hex `setmy_info_demo_module_c`) — depends on `a` and `b`; typed and untyped code side by side
 - `demo_module_d` (Hex `setmy_info_demo_module_d`) — depends on `c`, the deepest node in the demo graph
+
+The demo apps are about to be removed; what still holds them and what to move first:
+[`docs/demo-modules-removal.md`](docs/demo-modules-removal.md).
 
 Each demo app is a real OTP application: its `mod:` callback starts a supervision tree with one `Plug.Cowboy` endpoint
 serving that app's `priv/web/index.html` on its own port (`48101`/`48111`/`48121`/`48131` for a/b/c/d, set in
@@ -472,6 +477,59 @@ it where the umbrella lists the deployable apps (`mix.exs` `@deployable_apps`, `
 `config/live.exs`, `config/runtime.exs`). Its tests follow the three tiers: unit in memory (`Plug.Test`), integration
 with the whole service in the test VM on its own port and SQLite file, e2e against its release daemon.
 
+## JWT models (`jwt`)
+
+The Elixir row of `java-jwt-models`, the same models, names and tests, but data and functions apart: a token is a
+struct, building it is functions returning new structs, making the string and parsing one are `SetmyInfo.Jwt`'s.
+
+| java-jwt-models                          | `jwt`                                                                 |
+|------------------------------------------|-----------------------------------------------------------------------|
+| `JWTService` (`new`, `init()`, `instance`) | `SetmyInfo.Jwt.Service` (`new/1`, `init!/1`, `instance/1`)          |
+| `JWTToken`, setters                      | `SetmyInfo.Jwt.Token` struct, `put/2`, `put_claim/3`, `put_defaults/2` |
+| `ExtendedJWTToken extends JWTToken`      | `SetmyInfo.Jwt.ExtendedToken` holding a `Token` (`uid`, `rls`, `fnm`, `mnm`, `lnm`) |
+| overridden `setClaims()` / `populate()`  | the `SetmyInfo.Jwt.Model` protocol                                    |
+| `token.toString()`                       | `SetmyInfo.Jwt.encode/1`, also `to_string(token)`                     |
+| `token.parse(string)`                    | `SetmyInfo.Jwt.parse/3` → `{:ok, filled}` / `{:error, %ForbiddenError{} \| %ExpiredError{}}`, `parse!/3` |
+| `getClaimAsString(...)` ...              | `SetmyInfo.Jwt.claim_as_string/2` ...                                 |
+
+```elixir
+alias SetmyInfo.Jwt
+alias SetmyInfo.Jwt.{ExtendedToken, Service}
+
+Service.new(
+    service_name: "JWT_FOR_FRONTENDS_SERVICE",
+    issuer: "Hear And See Systems LLC",
+    private_key_file_name: "jwt.priv.bin",
+    public_key_file_name: "jwt.pub.bin",
+    algorithm_name: "EdDSA",
+    expiration_minutes: 15
+)
+|> Service.init!()
+
+token =
+    "JWT_FOR_FRONTENDS_SERVICE"
+    |> ExtendedToken.new()
+    |> Jwt.put_defaults()
+    |> Jwt.put_uuid_jwt_id()
+    |> Jwt.put(subject: "312121212120000")
+    |> ExtendedToken.put(user_id: "#12345", roles: ["ADMINISTRATOR", "USER"])
+    |> to_string()
+
+{:ok, parsed} = Jwt.parse(ExtendedToken.new("JWT_FOR_FRONTENDS_SERVICE"), token)
+```
+
+**JWT/JOSE library:** the first library to use for anything JWT or JOSE beyond what `jwt` and
+`SetmyInfo.Cryptography.Jws` do (JWE, JWK sets, other claims validation) is [Joken](https://hex.pm/packages/joken),
+on [jose](https://hex.pm/packages/jose): the mature, most-used Elixir JWT library, the counterpart of auth0
+`java-jwt` under java-jwt-models. It is a dependency of `jwt` already; the models do not use it, they sign with OTP
+`:crypto` / `:public_key` through `Jws`. See also ADR-0046, row "JWT (JWS Signatures)".
+
+Algorithms: `HS256`/`HS384`/`HS512` (a secret at least as long as the hash), `RS256`/`RS384`/`RS512` (RSA 2048 bits
+or more), `ES256`/`ES384`/`ES512` (P-256/P-384/P-521) and `EdDSA` (Ed25519, the `smi-pki-generate-signing-keys`
+files). Keys: PEM, DER or raw. A service with only the public key verifies and cannot sign. Different from
+java-jwt-models on purpose: the standard names `RS384`/`RS512` (not `RSA384`/`RSA512`), ES and EdDSA implemented,
+short HMAC secrets refused, and a token without `exp` refused.
+
 ## Tests
 
 Three tiers, run one by one:
@@ -649,13 +707,13 @@ in `mix.exs` for `mix hex.audit` (Hex's own advisory database is broader, so it 
 
 ## Publishing — one package per app
 
-Every app can be packaged for Hex, but only the libraries `commons`, `cryptography`, `executor` and `formatter` are
-published; the demo apps
+Every app can be packaged for Hex, but only the libraries `commons`, `cryptography`, `executor`, `formatter` and `jwt`
+are published; the demo apps
 are packaged to test the build and never published. From the umbrella root:
 
 ```sh
 mix package            # build every app's tarball - inspect them first
-mix package.publish    # publish commons, cryptography, executor and formatter to Hex (needs HEX_API_KEY)
+mix package.publish    # publish commons, cryptography, executor, formatter and jwt to Hex (needs HEX_API_KEY)
 ```
 
 Both set `HEX_BUILD` for their own subprocesses only (see below) and use `mix hex.publish package` rather than bare

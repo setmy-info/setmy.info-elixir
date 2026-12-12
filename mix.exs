@@ -10,7 +10,7 @@ defmodule SetmyInfo.Elixir.MixProject do
     # The version of the RPMs (rpm/Makefile reads this line). `smi-new-version`
     # sets it and the library apps' versions (their Hex packages) to the same
     # value; the demo modules keep their own.
-    @version "1.9.0"
+    @version "1.10.0"
 
     @tiers [:integration, :e2e]
     @all_tiers_args ["--include", "integration", "--include", "e2e", "--no-start"]
@@ -241,13 +241,14 @@ defmodule SetmyInfo.Elixir.MixProject do
             #
             # `package` builds every app's tarball, so packaging of the demo apps stays
             # tested. `package.publish` publishes only the real libraries (commons,
-            # cryptography, executor, formatter): the demo apps
+            # cryptography, executor, formatter, jwt): the demo apps
             # exist to exercise the build and must not end up on hex.pm, where a published
             # package cannot be deleted, only retired.
             package: [&hex_build/1, "cmd mix hex.build"],
             "package.publish": [
                 &hex_build/1,
-                "do --app commons --app cryptography --app executor --app formatter cmd mix hex.publish package --yes"
+                "do --app commons --app cryptography --app executor --app formatter --app jwt " <>
+                    "cmd mix hex.publish package --yes"
             ],
             # Code quality gates: every one of them fails on a finding.
             quality: [
@@ -398,7 +399,7 @@ defmodule SetmyInfo.Elixir.MixProject do
 
     # Everything that ships and therefore gets an SBOM and security reports:
     # the deployable apps plus the published libraries.
-    @report_apps @deployable_apps ++ [:boot, :commons, :cryptography, :executor, :formatter]
+    @report_apps @deployable_apps ++ [:boot, :commons, :cryptography, :executor, :formatter, :jwt]
 
     defp releases do
         Map.new(@deployable_apps, fn app ->
