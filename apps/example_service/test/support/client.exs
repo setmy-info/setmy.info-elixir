@@ -39,6 +39,12 @@ defmodule SetmyInfo.ExampleService.Client do
         {status, JSON.decode!(response)}
     end
 
+    @doc "Sends the MCP (JSON-RPC) request `method` with `params` to /mcp; the status and the decoded answer."
+    @spec mcp(pos_integer(), String.t() | nil, String.t(), map()) :: {pos_integer(), map()}
+    def mcp(port, token, method, params \\ %{}) do
+        request(:post, port, "/mcp", token, %{jsonrpc: "2.0", id: 1, method: method, params: params})
+    end
+
     @doc "Posts a GraphQL `query` with `variables`; the status and the decoded answer."
     @spec graphql(pos_integer(), String.t() | nil, String.t(), map()) :: {pos_integer(), map()}
     def graphql(port, token, query, variables \\ %{}) do

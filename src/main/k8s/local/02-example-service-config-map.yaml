@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    name: example-service-config-map
+    namespace: setmy-info-elixir-local
+data:
+    # SMI_PROFILES: application.yaml, then application-<profile>.yaml of each, in order. local: the developer profile (its JWT secret), k8s: this cluster (no file of its own yet).
+    smi-profiles: "local,k8s"
+    setmy-info-log-level: "debug"

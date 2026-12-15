@@ -320,23 +320,24 @@ A Spring Boot like start for REST and GraphQL services on `Plug` (ADR-0046: no P
 service shares; `example_service` uses all of it, from HTTP down to the database, and is what a new service is copied
 from.
 
-| Spring Boot                                        | Here                                                                           |
-|----------------------------------------------------|--------------------------------------------------------------------------------|
-| `application.yaml`, `application-<profile>.yaml`   | `priv/resources/` of the app, `SetmyInfo.Boot.Configuration`                   |
-| `spring.profiles.active`                           | `SMI_PROFILES` / `--smi-profiles`, `local` by default (ADR-0042 names only)    |
-| `${ENV}` in yaml                                   | `${NAME}` placeholders, resolved from the environment                          |
-| `SERVER_PORT`, `--server.port`                     | `SMI_SERVER_PORT`, `--smi-server-port` (any existing key under `smi`)          |
-| `spring.datasource.*`                              | `smi.datasource.*`: PostgreSQL, or SQLite where Spring Boot would use H2       |
-| `spring.liquibase.*` (own user)                    | `smi.migration.datasource.*`, Ecto migrations in `priv/repo/migrations`        |
-| `@RestController`                                  | `Plug.Router` routes, `SetmyInfo.Boot.Web` helpers                             |
-| `spring-graphql`                                   | Absinthe at `/graphql`, complexity limited                                     |
-| springdoc `/v3/api-docs`, `/swagger-ui.html`       | the same paths, `smi.apiDocs.enabled`, `SetmyInfo.Boot.ApiDocs` |
-| `spring.graphql.graphiql.enabled`                  | `/graphiql` (GraphQL Playground), `smi.graphql.graphiql.enabled` |
-| `src/main/resources/static`                        | `priv/static`, `Plug.Static` with an `only:` allowlist |
-| Thymeleaf templates (escaped `th:text`)            | EEx templates with the escaping engine of `SetmyInfo.Boot.Html` |
-| Spring Security resource server (JWT)              | `SetmyInfo.Boot.Security.Authentication`, `Principal.authorize/2`              |
-| Actuator `health`, `liveness`, `readiness`, `info` | `/actuator/...`, `SetmyInfo.Boot.Actuator`, public, `info` with git            |
-| logback console layout                             | `SetmyInfo.Commons.Logging.Formatter`, in every release (`config/runtime.exs`) |
+| Spring Boot                                        | Here                                                                                                       |
+|----------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| `application.yaml`, `application-<profile>.yaml`   | `priv/resources/` of the app, `SetmyInfo.Boot.Configuration`                                               |
+| `spring.profiles.active`                           | `SMI_PROFILES` / `--smi-profiles`, `local` by default (ADR-0042 names only)                                |
+| `${ENV}` in yaml                                   | `${NAME}` placeholders, resolved from the environment                                                      |
+| `SERVER_PORT`, `--server.port`                     | `SMI_SERVER_PORT`, `--smi-server-port` (any existing key under `smi`)                                      |
+| `spring.datasource.*`                              | `smi.datasource.*`: PostgreSQL, or SQLite where Spring Boot would use H2                                   |
+| `spring.liquibase.*` (own user)                    | `smi.migration.datasource.*`, Ecto migrations in `priv/repo/migrations`                                    |
+| `@RestController`                                  | `Plug.Router` routes, `SetmyInfo.Boot.Web` helpers                                                         |
+| `spring-graphql`                                   | Absinthe at `/graphql`, complexity limited                                                                 |
+| springdoc `/v3/api-docs`, `/swagger-ui.html`       | the same paths, `smi.apiDocs.enabled`, `SetmyInfo.Boot.ApiDocs`                                            |
+| `spring.graphql.graphiql.enabled`                  | `/graphiql` (GraphQL Playground), `smi.graphql.graphiql.enabled`                                           |
+| `src/main/resources/static`                        | `priv/static`, `Plug.Static` with an `only:` allowlist                                                     |
+| Thymeleaf templates (escaped `th:text`)            | EEx templates with the escaping engine of `SetmyInfo.Boot.Html`                                            |
+| Spring Security resource server (JWT)              | `SetmyInfo.Boot.Security.Authentication`, `Principal.authorize/2`                                          |
+| Spring AI MCP server (`@Tool`)                     | `POST /mcp`, `SetmyInfo.Boot.Mcp` - tools, resources, prompts for AI agents ([`docs/mcp.md`](docs/mcp.md)) |
+| Actuator `health`, `liveness`, `readiness`, `info` | `/actuator/...`, `SetmyInfo.Boot.Actuator`, public, `info` with git                                        |
+| logback console layout                             | `SetmyInfo.Commons.Logging.Formatter`, in every release (`config/runtime.exs`)                             |
 
 Profiles of `example_service`: `local` and `ci` use SQLite (`tmp/example_service-<profile>.db`, relative to the working
 directory) and a fixed development JWT secret; `dev`, `test`, `prelive` and `live` use PostgreSQL, with the machine
@@ -388,23 +389,23 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 
 Start it with `mix run --no-halt` (or `iex -S mix`). Public, open in a browser or with curl:
 
-| URL                                              | Answer                                              |
-|--------------------------------------------------|-----------------------------------------------------|
-| http://127.0.0.1:8141/actuator/health            | `UP` with the `db` component, 503 `DOWN` without DB |
-| http://127.0.0.1:8141/actuator/health/liveness   | `{"status":"UP"}`                                   |
-| http://127.0.0.1:8141/actuator/health/readiness  | as `health`                                         |
-| http://127.0.0.1:8141/actuator/info              | name, version, git branch and commit, profiles      |
-| http://127.0.0.1:8141/api/public/hello           | `{"message":"Hello, World!"}`                       |
-| http://127.0.0.1:8141/api/public/hello?name=Imre | `{"message":"Hello, Imre!"}`                        |
-| http://127.0.0.1:8141/swagger-ui.html            | Swagger UI: Authorize with the token, then try out |
-| http://127.0.0.1:8141/v3/api-docs                | the OpenAPI 3.1 document |
-| http://127.0.0.1:8141/graphiql                   | GraphQL Playground, HTTP HEADERS `{"Authorization": "Bearer <token>"}` |
-| http://127.0.0.1:8141/                           | 302 to the static page |
-| http://127.0.0.1:8141/index.html                 | static example page (HTML, `css/site.css`, `js/app.js`) |
-| http://127.0.0.1:8141/greeting?name=Imre         | server-side EEx template page |
-| http://127.0.0.1:8141/greeting?name=%3Cscript%3Ealert(1)%3C%2Fscript%3E | XSS try: the script is shown as text, never run |
-| http://127.0.0.1:8141/nothing                    | 404 `{"error":"not_found"}`                         |
-| http://127.0.0.1:8141/api/examples               | 401 without a token                                 |
+| URL                                                                     | Answer                                                                 |
+|-------------------------------------------------------------------------|------------------------------------------------------------------------|
+| http://127.0.0.1:8141/actuator/health                                   | `UP` with the `db` component, 503 `DOWN` without DB                    |
+| http://127.0.0.1:8141/actuator/health/liveness                          | `{"status":"UP"}`                                                      |
+| http://127.0.0.1:8141/actuator/health/readiness                         | as `health`                                                            |
+| http://127.0.0.1:8141/actuator/info                                     | name, version, git branch and commit, profiles                         |
+| http://127.0.0.1:8141/api/public/hello                                  | `{"message":"Hello, World!"}`                                          |
+| http://127.0.0.1:8141/api/public/hello?name=Imre                        | `{"message":"Hello, Imre!"}`                                           |
+| http://127.0.0.1:8141/swagger-ui.html                                   | Swagger UI: Authorize with the token, then try out                     |
+| http://127.0.0.1:8141/v3/api-docs                                       | the OpenAPI 3.1 document                                               |
+| http://127.0.0.1:8141/graphiql                                          | GraphQL Playground, HTTP HEADERS `{"Authorization": "Bearer <token>"}` |
+| http://127.0.0.1:8141/                                                  | 302 to the static page                                                 |
+| http://127.0.0.1:8141/index.html                                        | static example page (HTML, `css/site.css`, `js/app.js`)                |
+| http://127.0.0.1:8141/greeting?name=Imre                                | server-side EEx template page                                          |
+| http://127.0.0.1:8141/greeting?name=%3Cscript%3Ealert(1)%3C%2Fscript%3E | XSS try: the script is shown as text, never run                        |
+| http://127.0.0.1:8141/nothing                                           | 404 `{"error":"not_found"}`                                            |
+| http://127.0.0.1:8141/api/examples                                      | 401 without a token                                                    |
 
 With a token. `local` verifies HS256 with the development secret of `application-local.yaml`; the token is made in
 the same checkout (it expires in an hour):
@@ -461,6 +462,12 @@ curl -H "Authorization: Bearer $TOKEN" -H "$JSON" \
 curl -H "Authorization: Bearer $USER_TOKEN" -H "$JSON" \
      -d '{"query": "mutation { createExample(text: \"x\") { id } }"}' $B/graphql     # errors: forbidden
 curl -H "$JSON" -d '{"query": "{ examples { id } }"}' $B/graphql                         # errors: unauthenticated
+
+# MCP (AI agents; more, and connecting Claude Code: docs/mcp.md)
+curl -H "Authorization: Bearer $USER_TOKEN" -H "$JSON" \
+     -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' $B/mcp
+curl -H "Authorization: Bearer $USER_TOKEN" -H "$JSON" \
+     -d '{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_examples", "arguments": {}}}' $B/mcp
 ```
 
 The static page and the template page send a strict Content-Security-Policy (only the service's own scripts, styles
@@ -485,15 +492,15 @@ with the whole service in the test VM on its own port and SQLite file, e2e again
 The Elixir row of `java-jwt-models`, the same models, names and tests, but data and functions apart: a token is a
 struct, building it is functions returning new structs, making the string and parsing one are `SetmyInfo.Jwt`'s.
 
-| java-jwt-models                          | `jwt`                                                                 |
-|------------------------------------------|-----------------------------------------------------------------------|
-| `JWTService` (`new`, `init()`, `instance`) | `SetmyInfo.Jwt.Service` (`new/1`, `init!/1`, `instance/1`)          |
-| `JWTToken`, setters                      | `SetmyInfo.Jwt.Token` struct, `put/2`, `put_claim/3`, `put_defaults/2` |
-| `ExtendedJWTToken extends JWTToken`      | `SetmyInfo.Jwt.ExtendedToken` holding a `Token` (`uid`, `rls`, `fnm`, `mnm`, `lnm`) |
-| overridden `setClaims()` / `populate()`  | the `SetmyInfo.Jwt.Model` protocol                                    |
-| `token.toString()`                       | `SetmyInfo.Jwt.encode/1`, also `to_string(token)`                     |
-| `token.parse(string)`                    | `SetmyInfo.Jwt.parse/3` → `{:ok, filled}` / `{:error, %ForbiddenError{} \| %ExpiredError{}}`, `parse!/3` |
-| `getClaimAsString(...)` ...              | `SetmyInfo.Jwt.claim_as_string/2` ...                                 |
+| java-jwt-models                            | `jwt`                                                                                                    |
+|--------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| `JWTService` (`new`, `init()`, `instance`) | `SetmyInfo.Jwt.Service` (`new/1`, `init!/1`, `instance/1`)                                               |
+| `JWTToken`, setters                        | `SetmyInfo.Jwt.Token` struct, `put/2`, `put_claim/3`, `put_defaults/2`                                   |
+| `ExtendedJWTToken extends JWTToken`        | `SetmyInfo.Jwt.ExtendedToken` holding a `Token` (`uid`, `rls`, `fnm`, `mnm`, `lnm`)                      |
+| overridden `setClaims()` / `populate()`    | the `SetmyInfo.Jwt.Model` protocol                                                                       |
+| `token.toString()`                         | `SetmyInfo.Jwt.encode/1`, also `to_string(token)`                                                        |
+| `token.parse(string)`                      | `SetmyInfo.Jwt.parse/3` → `{:ok, filled}` / `{:error, %ForbiddenError{} \| %ExpiredError{}}`, `parse!/3` |
+| `getClaimAsString(...)` ...                | `SetmyInfo.Jwt.claim_as_string/2` ...                                                                    |
 
 ```elixir
 alias SetmyInfo.Jwt
@@ -760,6 +767,82 @@ release is configured). `commons` has no release: it is a library, consumed as a
 
 Mix environments follow **ADR-0041**'s canonical names — `local`, `dev`, `ci`, `test`, `prelive`, `live` — each with its
 own `config/<env>.exs`, plus `config/runtime.exs` for values that must come from the environment at boot.
+
+## Docker, docker compose
+
+The image `setmyinfo/setmy-info-elixir` is built the setmy.info way, as the images of setmy-info-docker and the Java
+services are: on `setmyinfo/setmy-info-rocky-elixir:latest`, which is a setmy.info machine in a container -
+setmy-info-scripts installed (`/opt/setmy.info/bin` on the `PATH`, `smi-include`, `elixir.sh`), Erlang/OTP and
+Elixir in `/opt/erlang` and `/opt/elixir`, the user `microservice` and its `/var/opt/setmy.info/microservice`.
+The apps go in exactly as the RPM installs them (`/opt/setmy.info/lib/elixir/{modules,config}`) and start the same
+way, `smi-elixir-start <app>`, the `ExecStart` of `setmy-info-elixir@<app>.service`.
+
+The SMI Docker steps, in the umbrella root (setmy-info-scripts' `smi-docker-*`, reading `build.sh`):
+
+| Step                 | What                                                                                                                                                        |
+|----------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `smi-docker-prepare` | `docker_prepare` of `build.sh`: `make dist`, the live build compiled into `_build/dist` (the installed layout, the same `rpm/Makefile` packs into the RPMs) |
+| `smi-docker-build`   | `docker_build` checks `_build/dist`, then `docker build` of `src/main/docker/Dockerfile`: `setmyinfo/setmy-info-elixir:<@version>` and `:latest`            |
+| `smi-docker-push`    | pushes both tags to Docker Hub                                                                                                                              |
+
+The apps are compiled on the build machine, as for the RPM, and as the Java images take the jar of `mvn install`: its
+`/opt/erlang` and `/opt/elixir` must be the versions of the image (both come from setmy-info-scripts' packages). The
+build context is the umbrella root, narrowed by `.dockerignore` to `_build/dist`.
+
+The image carries every app, as the RPM does. The environment of the start script is the one the systemd unit and its
+env files give it, each overridable with `-e`:
+
+| Variable               | Image value       | Meaning                                                                           |
+|------------------------|-------------------|-----------------------------------------------------------------------------------|
+| `SMI_NAME`             | `example_service` | the app the container serves (the unit's instance name); `APP_NAME` of `build.sh` |
+| `SMI_PROFILES`         | `live`            | configuration profiles                                                            |
+| `SETMY_INFO_HTTP_BIND` | `0.0.0.0`         | the endpoint listens on every interface of the container                          |
+| `SETMY_INFO_LOG_LEVEL` | `info`            | log level                                                                         |
+
+```sh
+smi-docker-prepare
+smi-docker-build                         # setmyinfo/setmy-info-elixir:<version> and :latest
+smi-docker-push
+docker run --rm -p 8141:8141 -e SMI_PROFILES=local setmyinfo/setmy-info-elixir:latest
+docker run --rm -p 48101:48101 -e SMI_NAME=demo_module_a setmyinfo/setmy-info-elixir:latest
+docker compose -f src/main/docker/docker-compose.yaml up -d
+docker compose -f src/main/docker/docker-compose.yaml logs -f example-service
+docker compose -f src/main/docker/docker-compose.yaml down
+curl http://127.0.0.1:8141/actuator/health
+```
+
+`src/main/docker/docker-compose.yaml` runs `example_service` with the profiles `local,compose`: SQLite in `tmp/` of the
+working directory and the development JWT secret, nothing else needed. The `live` profile needs the `EXAMPLE_SERVICE_*`
+variables of `application-live.yaml` (PostgreSQL, JWT secret).
+
+## Kubernetes
+
+`src/main/k8s/<environment>/`, one folder per ADR-0041 environment (`local`, `dev`, `ci`, `test`, `prelive`, `live`),
+namespace `setmy-info-elixir-<environment>`. The files are numbered in the order they are applied:
+
+| File                                  | What                                                                                                  |
+|---------------------------------------|-------------------------------------------------------------------------------------------------------|
+| `01-example-service-namespace.yaml`   | the namespace                                                                                         |
+| `02-example-service-config-map.yaml`  | `SMI_PROFILES` (`local,k8s` locally, else the environment), `SETMY_INFO_LOG_LEVEL`, the database host |
+| `03-example-service-secrets-map.yaml` | `EXAMPLE_SERVICE_*` secrets; `REPLACE_ME` placeholders outside `local`                                |
+| `04-example-service-deployment.yaml`  | the image, probes on `/actuator/health/{liveness,readiness}`; 2 replicas in `prelive` and `live`      |
+| `05-example-service-service.yaml`     | ClusterIP, port 80 to the container's `http` port                                                     |
+| `06-example-service-ingress.yaml`     | Traefik and `example-service.localhost` locally (K3s); NGINX and a placeholder host elsewhere         |
+
+`local` is a single machine K3s, as in springboot-start-project: the image is built with Docker and imported into the
+containerd of K3s (`imagePullPolicy: Never`). The other environments pull from Docker Hub.
+
+```sh
+smi-docker-prepare && smi-docker-build
+docker save setmyinfo/setmy-info-elixir:latest | sudo /usr/local/bin/k3s ctr images import -
+kubectl apply -f src/main/k8s/local/
+kubectl -n setmy-info-elixir-local rollout status deployment example-service-deployment
+echo "127.0.0.1 example-service.localhost" | sudo tee -a /etc/hosts
+curl http://example-service.localhost/actuator/health
+```
+
+Elsewhere, replace the `REPLACE_ME` values (or create the Secret from the password manager with
+`kubectl create secret generic`) and the ingress host first, then `kubectl apply -f src/main/k8s/<environment>/`.
 
 ## CI
 

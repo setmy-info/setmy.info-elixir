@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+    name: example-service-service
+    namespace: setmy-info-elixir-prelive
+spec:
+    type: ClusterIP
+    selector:
+        app: example-service-deployment
+    ports:
+        -   protocol: TCP
+            # Where the Ingress forwards to
+            port: 80
+            # The container port of the deployment
+            targetPort: http

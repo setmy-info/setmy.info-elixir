@@ -1,0 +1,34 @@
+# example_service in Docker, profiles local,compose: the local profile's development JWT
+# secret and SQLite file (tmp/ of the working directory), so nothing else is needed.
+# In the umbrella root:
+#
+#     smi-docker-prepare && smi-docker-build
+#     docker compose -f src/main/docker/docker-compose.yaml up -d
+#     docker compose -f src/main/docker/docker-compose.yaml logs -f example-service
+#     docker compose -f src/main/docker/docker-compose.yaml down
+#
+# `up -d --build` builds the image here instead of smi-docker-build, from the _build/dist
+# of smi-docker-prepare.
+services:
+    example-service:
+        image: setmyinfo/setmy-info-elixir:latest
+        build:
+            context: ../../..
+            dockerfile: src/main/docker/Dockerfile
+            args:
+                APP_NAME: example_service
+        container_name: example-service
+        restart: unless-stopped
+        environment:
+            # The app this container serves; the image carries all of them.
+            SMI_NAME: example_service
+            SMI_PROFILES: local,compose
+            SETMY_INFO_LOG_LEVEL: debug
+        ports:
+            - "8141:8141"
+        healthcheck:
+            test: [ "CMD", "curl", "-fsS", "http://127.0.0.1:8141/actuator/health/liveness" ]
+            interval: 10s
+            timeout: 5s
+            retries: 6
+            start_period: 20s

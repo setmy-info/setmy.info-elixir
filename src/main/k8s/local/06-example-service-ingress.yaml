@@ -1,0 +1,20 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+    name: example-service-ingress
+    namespace: setmy-info-elixir-local
+spec:
+    # Traefik, the ingress controller K3s installs
+    ingressClassName: traefik
+    # *.localhost resolves to 127.0.0.1 (add it to /etc/hosts for curl and other tools)
+    rules:
+        -   host: example-service.localhost
+            http:
+                paths:
+                    -   path: /
+                        pathType: Prefix
+                        backend:
+                            service:
+                                name: example-service-service
+                                port:
+                                    number: 80

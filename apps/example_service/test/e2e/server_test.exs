@@ -67,4 +67,18 @@ defmodule SetmyInfo.ExampleService.ServerTest do
         assert {200, %{"data" => %{"examples" => [%{"id" => ^id, "text" => "Tere"}]}}} =
                  Client.graphql(port, token, "{ examples { id text } }")
     end
+
+    test "MCP: initialize and a tool over the release", %{
+        port: port,
+        secret: secret,
+        tenant: tenant
+    } do
+        token = Client.token(secret, ["user"], tenant)
+
+        assert {200, %{"result" => %{"serverInfo" => %{"name" => "example_service"}}}} =
+                 Client.mcp(port, token, "initialize", %{protocolVersion: "2025-06-18"})
+
+        assert {200, %{"result" => %{"content" => [%{"text" => "Hello, e2e!"}]}}} =
+                 Client.mcp(port, token, "tools/call", %{name: "hello", arguments: %{name: "e2e"}})
+    end
 end

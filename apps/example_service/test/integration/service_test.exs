@@ -51,6 +51,13 @@ defmodule SetmyInfo.ExampleService.ServiceTest do
 
     defp token(roles, tenant \\ "integration"), do: Client.token(@secret, roles, tenant)
 
+    defp tool(token, name, arguments) do
+        {200, %{"result" => result}} =
+            Client.mcp(@port, token, "tools/call", %{name: name, arguments: arguments})
+
+        result
+    end
+
     describe "the service layer" do
         test "creates, lists and gets inside one tenant only" do
             {:ok, example} = Examples.create("tenant-a", %{"text" => "only a"})
@@ -142,6 +149,63 @@ defmodule SetmyInfo.ExampleService.ServiceTest do
 
             assert {200, %{"errors" => [%{"message" => "text can't be blank"}]}} =
                      Client.graphql(@port, token(["admin"]), mutation)
+        end
+    end
+
+    describe "MCP" do
+        test "an example created by an admin tool is listed and read by a user of the same tenant only" do
+            assert %{"isError" => false, "structuredContent" => %{"id" => id, "text" => "Tere MCP"}} =
+                     tool(token(["admin"], "mcp"), "create_example", %{text: "Tere MCP"})
+
+            user = token(["user"], "mcp")
+
+            assert %{"structuredContent" => %{"examples" => examples, "count" => count}} =
+                     tool(user, "list_examples", %{})
+
+            assert count == length(examples)
+            assert Enum.any?(examples, &(&1["id"] == id))
+
+            assert %{"structuredContent" => %{"text" => "Tere MCP"}} =
+                     tool(user, "get_example", %{id: id})
+
+            assert %{"isError" => true} = tool(token(["user"], "other"), "get_example", %{id: id})
+
+            assert {200, %{"result" => %{"contents" => [%{"text" => text}]}}} =
+                     Client.mcp(@port, user, "resources/read", %{uri: "example://examples/#{id}"})
+
+            assert JSON.decode!(text)["text"] == "Tere MCP"
+
+            assert {200, %{"error" => %{"code" => -32_002}}} =
+                     Client.mcp(@port, token(["user"], "other"), "resources/read", %{
+                         uri: "example://examples/#{id}"
+                     })
+        end
+
+        test "a validation error of the service is a tool error, and the prompt embeds the examples" do
+            assert %{
+                     "isError" => true,
+                     "content" => [%{"text" => "text: must be at most 512 characters"}]
+                   } =
+                       tool(token(["admin"], "mcp"), "create_example", %{text: String.duplicate("x", 513)})
+
+            tool(token(["admin"], "mcp-prompt"), "create_example", %{text: "For review"})
+
+            assert {200,
+                    %{
+                        "result" => %{
+                            "messages" => [
+                                %{"content" => %{"text" => text}},
+                                %{"content" => %{"resource" => resource}}
+                            ]
+                        }
+                    }} =
+                     Client.mcp(@port, token(["user"], "mcp-prompt"), "prompts/get", %{
+                         name: "review_examples",
+                         arguments: %{focus: "spelling"}
+                     })
+
+            assert text =~ "Focus on spelling"
+            assert JSON.decode!(resource["text"]) |> Enum.map(& &1["text"]) == ["For review"]
         end
     end
 end

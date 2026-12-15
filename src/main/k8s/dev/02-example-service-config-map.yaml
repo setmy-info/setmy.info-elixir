@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    name: example-service-config-map
+    namespace: setmy-info-elixir-dev
+data:
+    # SMI_PROFILES: application.yaml, then application-<profile>.yaml of each, in order.
+    smi-profiles: "dev"
+    setmy-info-log-level: "debug"
+    # PostgreSQL of this environment (smi.datasource.hostname); the local and ci profiles use SQLite.
+    example-service-db-hostname: "REPLACE_ME_POSTGRES_HOST"

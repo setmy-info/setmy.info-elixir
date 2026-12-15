@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    name: example-service-config-map
+    namespace: setmy-info-elixir-ci
+data:
+    # SMI_PROFILES: application.yaml, then application-<profile>.yaml of each, in order.
+    smi-profiles: "ci"
+    setmy-info-log-level: "debug"

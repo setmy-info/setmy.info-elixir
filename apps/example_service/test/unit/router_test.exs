@@ -34,6 +34,10 @@ defmodule SetmyInfo.ExampleService.RouterTest do
 
     defp body(conn), do: JSON.decode!(conn.resp_body)
 
+    defp mcp(token, method, params \\ %{}) do
+        call(:post, "/mcp", token, %{jsonrpc: "2.0", id: 1, method: method, params: params})
+    end
+
     test "liveness answers UP without a token, with the security headers" do
         conn = call(:get, "/actuator/health/liveness")
 
@@ -109,6 +113,68 @@ defmodule SetmyInfo.ExampleService.RouterTest do
             query = %{query: ~s|{ example(id: "1") { id } }|}
             conn = call(:post, "/graphql", Client.token(@secret, ["user"], nil), query)
             assert [%{"message" => "no_tenant"}] = body(conn)["errors"]
+        end
+    end
+
+    describe "MCP before the database" do
+        test "needs a token and a POST" do
+            conn = mcp(nil, "ping")
+            assert conn.status == 401
+            assert get_resp_header(conn, "www-authenticate") == ["Bearer"]
+            assert call(:get, "/mcp", Client.token(@secret, ["user"], "t1")).status == 405
+        end
+
+        test "initialize, and the tools of each role" do
+            user = Client.token(@secret, ["user"], "t1")
+            result = body(mcp(user, "initialize", %{protocolVersion: "2025-06-18"}))["result"]
+
+            assert result["serverInfo"]["name"] == "example_service"
+            assert Map.keys(result["capabilities"]) |> Enum.sort() == ["prompts", "resources", "tools"]
+
+            names = fn token ->
+                body(mcp(token, "tools/list"))["result"]["tools"] |> Enum.map(& &1["name"])
+            end
+
+            assert names.(user) == ["hello", "list_examples", "get_example"]
+            assert "create_example" in names.(Client.token(@secret, ["admin"], "t1"))
+            assert names.(Client.token(@secret, [], "t1")) == ["hello"]
+        end
+
+        test "hello, and tool errors that do not reach the database" do
+            token = Client.token(@secret, ["user"], "t1")
+
+            call_tool = fn token, name, arguments ->
+                body(mcp(token, "tools/call", %{name: name, arguments: arguments}))["result"]
+            end
+
+            assert %{"content" => [%{"text" => "Hello, Imre!"}], "isError" => false} =
+                     call_tool.(token, "hello", %{name: "Imre"})
+
+            assert %{"isError" => true, "content" => [%{"text" => "id: must be an integer"}]} =
+                     call_tool.(token, "get_example", %{id: "1"})
+
+            assert %{"isError" => true, "content" => [%{"text" => "Your token has no tenant" <> _rest}]} =
+                     call_tool.(Client.token(@secret, ["user"], nil), "list_examples", %{})
+
+            assert body(mcp(token, "tools/call", %{name: "create_example", arguments: %{text: "x"}}))[
+                     "error"
+                   ]["code"] ==
+                       -32_602
+        end
+
+        test "the service info resource" do
+            token = Client.token(@secret, ["user"], "t1")
+
+            assert [%{"uri" => "example://service/info"}] =
+                     body(mcp(token, "resources/list"))["result"]["resources"]
+
+            assert [%{"text" => text}] =
+                     body(mcp(token, "resources/read", %{uri: "example://service/info"}))["result"][
+                         "contents"
+                     ]
+
+            assert %{"name" => "example_service", "profiles" => profiles} = JSON.decode!(text)
+            assert is_list(profiles)
         end
     end
 

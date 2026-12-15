@@ -1,0 +1,4 @@
+# The Docker build context is the umbrella root, and the image takes only the installed layout
+# of the apps that `make dist` (smi-docker-prepare) puts into _build/dist.
+*
+!_build/dist

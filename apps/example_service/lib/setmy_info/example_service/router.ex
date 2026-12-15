@@ -13,6 +13,7 @@ defmodule SetmyInfo.ExampleService.Router do
     | GET    | `/api/examples/:id`  | `user`/`admin` | one example, 404 when not the tenant's  |
     | POST   | `/api/examples`      | `admin`        | 201 and the example, 422 when invalid   |
     | POST   | `/graphql`           | per field      | GraphQL, see `SetmyInfo.ExampleService.GraphQL.Schema` |
+    | POST   | `/mcp`               | any token, tools per role | MCP for AI agents, see `SetmyInfo.ExampleService.Mcp` |
     | GET    | `/v3/api-docs`, `/swagger-ui.html`, `/graphiql` | public, when switched on | OpenAPI, Swagger UI, GraphQL Playground, see `SetmyInfo.Boot.ApiDocs` |
 
     Every other caller is identified by a JWT bearer token
@@ -163,6 +164,10 @@ defmodule SetmyInfo.ExampleService.Router do
             max_complexity: 200
         ]
     )
+
+    # MCP for AI agents (Claude Code, Cursor, ...): JSON-RPC over HTTP, the same token as the
+    # REST API; each tool names its roles. docs/mcp.md
+    forward("/mcp", to: SetmyInfo.Boot.Mcp.Plug, init_opts: [server: SetmyInfo.ExampleService.Mcp])
 
     match _ do
         json(conn, 404, %{error: "not_found"})

@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+    name: example-service-ingress
+    namespace: setmy-info-elixir-dev
+    annotations:
+        # Comma-separated CIDR list of the allowed client addresses; replace with the real ranges.
+        nginx.ingress.kubernetes.io/whitelist-source-range: "0.0.0.0/0"
+spec:
+    # NGINX ingress controller; TLS is terminated there (add a tls: section with its secret).
+    ingressClassName: nginx
+    rules:
+        # Replace with the real host name of the dev environment
+        -   host: example-service.dev.example.com
+            http:
+                paths:
+                    -   path: /
+                        pathType: Prefix
+                        backend:
+                            service:
+                                name: example-service-service
+                                port:
+                                    number: 80

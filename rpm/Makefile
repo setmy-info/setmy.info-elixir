@@ -27,7 +27,7 @@ INCOMING    ?= /var/opt/setmy.info/incoming
 SMI_DEPLOY  = SMI_DEPLOY_USER=$(DEPLOY_USER) SMI_DEPLOY_REMOTE_DIR=$(REMOTE_DIR) \
               SMI_DEPLOY_INCOMING_DIR=$(INCOMING) smi-deploy
 
-.PHONY: all rpms tarball spec-check upload-test upload-live move-test move-live \
+.PHONY: all rpms dist tarball spec-check upload-test upload-live move-test move-live \
         deploy-test deploy-live clean help
 
 all: rpms
@@ -36,24 +36,31 @@ all: rpms
 rpms: tarball
 	for spec in $(SPECS); do $(RPMBUILD) -bb $$spec || exit 1; done
 
-# Every app of the live build except formatter (a mix format plugin), as
-# modules/<app>/{ebin,priv}, and the configuration the apps read at start.
+# The installed layout of the apps, without the packaging: modules/<app>/{ebin,priv} of every
+# app of the live build except formatter (a mix format plugin), config/ (sys.config and
+# runtime.exs, what the apps read at start), src/main/sh and LICENSE. The tarball of the RPMs
+# packs it; the Docker image copies it (build.sh: smi-docker-prepare runs `make dist`).
 SRCDIR   := $(STAGE)/$(SRCNAME)-$(VERSION)
 BUILDLIB := $(REPO)/_build/live/lib
+DIST     ?= $(REPO)/_build/dist
 
-tarball:
-	rm -rf $(STAGE) && mkdir -p $(SRCDIR)/modules $(SRCDIR)/config $(SRCDIR)/src/main $(TOPDIR)/SOURCES
+dist:
+	test -n "$(DIST)" && rm -rf $(DIST) && mkdir -p $(DIST)/modules $(DIST)/config $(DIST)/src/main
 	cd $(REPO) && MIX_ENV=live mix compile
 	for app in $$(ls $(BUILDLIB)); do \
 	    [ "$$app" = formatter ] && continue; \
-	    mkdir -p $(SRCDIR)/modules/$$app && cp -a $(BUILDLIB)/$$app/ebin $(SRCDIR)/modules/$$app/ || exit 1; \
-	    if [ -e $(BUILDLIB)/$$app/priv ]; then cp -RL $(BUILDLIB)/$$app/priv $(SRCDIR)/modules/$$app/ || exit 1; fi; \
+	    mkdir -p $(DIST)/modules/$$app && cp -a $(BUILDLIB)/$$app/ebin $(DIST)/modules/$$app/ || exit 1; \
+	    if [ -e $(BUILDLIB)/$$app/priv ]; then cp -RL $(BUILDLIB)/$$app/priv $(DIST)/modules/$$app/ || exit 1; fi; \
 	done
 	cd $(REPO) && elixir -e 'IO.write(:io_lib.format("~p.~n", [Config.Reader.read!("config/config.exs", env: :live)]))' \
-	    > $(SRCDIR)/config/sys.config
-	cp -a $(REPO)/config/runtime.exs $(SRCDIR)/config/
-	cp -a $(REPO)/src/main/sh $(SRCDIR)/src/main/
-	cp -a $(REPO)/LICENSE $(SRCDIR)/
+	    > $(DIST)/config/sys.config
+	cp -a $(REPO)/config/runtime.exs $(DIST)/config/
+	cp -a $(REPO)/src/main/sh $(DIST)/src/main/
+	cp -a $(REPO)/LICENSE $(DIST)/
+
+tarball:
+	rm -rf $(STAGE) && mkdir -p $(TOPDIR)/SOURCES
+	$(MAKE) dist DIST=$(SRCDIR)
 	tar -C $(STAGE) -czf $(TARBALL) $(SRCNAME)-$(VERSION)
 	rm -rf $(STAGE)
 
@@ -93,5 +100,6 @@ help:
 	@echo "make deploy-test  upload and hand over the TEST RPM to $(TEST_HOSTS)"
 	@echo "make deploy-live  upload and hand over the LIVE RPM to $(LIVE_HOSTS)"
 	@echo "                  (or upload-test/move-test, upload-live/move-live one by one)"
+	@echo "make dist         the installed layout of the apps into _build/dist (the Docker image's)"
 	@echo "make spec-check   parse the specs"
 	@echo "make clean        remove the RPMs and the tarball"

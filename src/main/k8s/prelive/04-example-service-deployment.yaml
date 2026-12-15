@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: example-service-deployment
+    namespace: setmy-info-elixir-prelive
+    labels:
+        app: example-service-deployment
+spec:
+    replicas: 2
+    selector:
+        matchLabels:
+            app: example-service-deployment
+    template:
+        metadata:
+            labels:
+                app: example-service-deployment
+        spec:
+            containers:
+                -   name: example-service
+                    # From Docker Hub; pin a version tag instead of latest for a reproducible rollout
+                    image: setmyinfo/setmy-info-elixir:latest
+                    imagePullPolicy: Always
+                    # The image CMD: smi-elixir-start example_service (SMI_NAME of the image), user microservice,
+                    # listening on 0.0.0.0 (SETMY_INFO_HTTP_BIND of the image).
+                    ports:
+                        -   name: http
+                            containerPort: 8141
+                    env:
+                        ## From the config map
+                        -   name: SMI_PROFILES
+                            valueFrom:
+                                configMapKeyRef:
+                                    name: example-service-config-map
+                                    key: smi-profiles
+                        -   name: SETMY_INFO_LOG_LEVEL
+                            valueFrom:
+                                configMapKeyRef:
+                                    name: example-service-config-map
+                                    key: setmy-info-log-level
+                        -   name: EXAMPLE_SERVICE_DB_HOSTNAME
+                            valueFrom:
+                                configMapKeyRef:
+                                    name: example-service-config-map
+                                    key: example-service-db-hostname
+                        ## From the secrets
+                        -   name: EXAMPLE_SERVICE_JWT_SECRET
+                            valueFrom:
+                                secretKeyRef:
+                                    name: example-service-secrets-map
+                                    key: example-service-jwt-secret
+                        -   name: EXAMPLE_SERVICE_DB_PASSWORD
+                            valueFrom:
+                                secretKeyRef:
+                                    name: example-service-secrets-map
+                                    key: example-service-db-password
+                        -   name: EXAMPLE_SERVICE_DB_OWNER_PASSWORD
+                            valueFrom:
+                                secretKeyRef:
+                                    name: example-service-secrets-map
+                                    key: example-service-db-owner-password
+                        ## From the pod
+                        -   name: POD_NAMESPACE
+                            valueFrom:
+                                fieldRef:
+                                    fieldPath: metadata.namespace
+                        -   name: POD_NAME
+                            valueFrom:
+                                fieldRef:
+                                    fieldPath: metadata.name
+                        -   name: NODE_NAME
+                            valueFrom:
+                                fieldRef:
+                                    fieldPath: spec.nodeName
+                    securityContext:
+                        allowPrivilegeEscalation: false
+                        capabilities:
+                            drop: [ "ALL" ]
+                    resources:
+                        requests:
+                            cpu: 100m
+                            memory: 128Mi
+                        limits:
+                            memory: 512Mi
+                    # Public actuator endpoints of SetmyInfo.Boot.Actuator
+                    startupProbe:
+                        httpGet:
+                            path: /actuator/health/liveness
+                            port: http
+                        periodSeconds: 2
+                        failureThreshold: 30
+                    readinessProbe:
+                        httpGet:
+                            path: /actuator/health/readiness
+                            port: http
+                        periodSeconds: 10
+                    livenessProbe:
+                        httpGet:
+                            path: /actuator/health/liveness
+                            port: http
+                        periodSeconds: 20
+                        failureThreshold: 3
+            # Docker Hub credentials, when the image is private:
+            #     kubectl -n setmy-info-elixir-prelive create secret docker-registry example-service-dockerhub-secret ...
+            #imagePullSecrets:
+            #    -   name: example-service-dockerhub-secret
