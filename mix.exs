@@ -240,14 +240,14 @@ defmodule SetmyInfo.Elixir.MixProject do
             # what is set here, so the blast radius stays inside the alias.
             #
             # `package` builds every app's tarball, so packaging of the demo apps stays
-            # tested. `package.publish` publishes only the real libraries (commons,
+            # tested. `package.publish` publishes only the real libraries (boot, commons,
             # cryptography, executor, formatter, jwt): the demo apps
             # exist to exercise the build and must not end up on hex.pm, where a published
             # package cannot be deleted, only retired.
             package: [&hex_build/1, "cmd mix hex.build"],
             "package.publish": [
                 &hex_build/1,
-                "do --app commons --app cryptography --app executor --app formatter --app jwt " <>
+                "do --app commons --app cryptography --app executor --app formatter --app jwt --app boot " <>
                     "cmd mix hex.publish package --yes"
             ],
             # Code quality gates: every one of them fails on a finding.

@@ -51,10 +51,12 @@ defmodule Boot.MixProject do
     end
 
     # An umbrella sibling: `:hex` only while a package is built (HEX_BUILD, set
-    # by `mix package`), see "Why HEX_BUILD" in the umbrella README.
+    # by `mix package`), see "Why HEX_BUILD" in the umbrella README. 1.10: the
+    # first commons and cryptography with everything boot calls (Signing, Jws,
+    # the hex/base64 text functions).
     defp sibling(app, hex_package) do
         if System.get_env("HEX_BUILD") not in [nil, ""],
-            do: {app, "~> 1.7", in_umbrella: true, hex: hex_package},
-            else: {app, "~> 1.7", in_umbrella: true}
+            do: {app, "~> 1.10", in_umbrella: true, hex: hex_package},
+            else: {app, "~> 1.10", in_umbrella: true}
     end
 end

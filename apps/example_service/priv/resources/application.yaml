@@ -30,3 +30,4 @@ smi:
             audience: ""
             rolesClaim: roles
             tenantClaim: tenantId
+            revokedFile: ""

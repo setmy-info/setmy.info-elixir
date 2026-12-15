@@ -28,7 +28,7 @@ no workspace-linking problem to solve the way npm/`pip` had to.
   `USER_KEK` derivation with Argon2id (see "Key hierarchy" below). Not named `crypto`: that is OTP's own application.
 - `jwt` (Hex `setmy_info_jwt`) — **not a demo app**: JWT models, the Elixir row of
   `java-jwt-models` (see "JWT models" below). Signatures from `cryptography` (`SetmyInfo.Cryptography.Jws`).
-- `boot` (Hex `setmy_info_boot`, not published yet) — **not a demo app**: the Spring Boot style starter of services (see
+- `boot` (Hex `setmy_info_boot`) — **not a demo app**: the Spring Boot style starter of services (see
   "Services" below). A library: no supervision tree, no port.
 - `example_service` — **not a demo app**: a full stack REST and GraphQL service on `boot`, and the template of new
   services (see "Services" below). Port `8141` (`smi.server.port`), in the Erlang/Elixir block 8140–8149 of hosts-ports.
@@ -89,6 +89,7 @@ integration and e2e tiers use `http://`, so keep the certificate variables unset
 # Getting started
 mix clean                 # removes our own compiled apps from _build (all environments); compiled deps stay
 mix clean.all             # removes the whole _build (all environments, compiled deps included)
+mix clean  
 mix deps.get
 mix compile
 #mix compile --warnings-as-errors
@@ -100,16 +101,16 @@ mix format --check-formatted
 mix quality
 mix security
 mix reports
-#mix test              # unit tier
+#mix test                 # unit tier
 mix test.e2e
 mix package
-mix format            # reformat in place - run before every commit
-iex -S mix            # all four endpoints up; http://127.0.0.1:48101/
+mix format                # reformat in place - run before every commit
+iex -S mix                # all four endpoints up; http://127.0.0.1:48101/
 
 # Upgrading dependencies
-mix deps.outdated     # current vs latest of every dependency (mix hex.outdated --all); exits 1 if any is outdated
-mix deps.upgrade      # newest versions the mix.exs requirements allow (deps.update --all + deps.unlock --unused)
-mix hex.outdated APP  # which requirement holds APP back
+mix deps.outdated         # current vs latest of every dependency (mix hex.outdated --all); exits 1 if any is outdated
+mix deps.upgrade          # newest versions the mix.exs requirements allow (deps.update --all + deps.unlock --unused)
+mix hex.outdated APP      # which requirement holds APP back
 
 ```
 
@@ -364,6 +365,8 @@ SMI_SECURITY_JWT_ALGORITHM=EdDSA SMI_SECURITY_JWT_PUBLIC_KEY="$(cat jwt.pub.pem)
 The claims are
 `sub`, `roles` (a list) and `tenantId` - no registered claim carries a tenant, and both names are configuration
 (`rolesClaim`, `tenantClaim`; a dotted name such as `realm_access.roles` reads a nested claim, as Keycloak sends them).
+A token can be revoked before it expires: `SetmyInfo.Boot.Security.Revocation`, after `Authentication`, refuses every
+`jti` listed in `smi.security.jwt.revokedFile` (one per line, `#` comments; read on every request).
 Keycloak (RS256, the realm's keys) is a later step. Roles allow the call, the tenant selects the rows: `user` or `admin`
 read, `admin` writes, and nobody reads another tenant's rows. An HS256 token for local tries, in `iex -S mix`:
 
@@ -707,13 +710,13 @@ in `mix.exs` for `mix hex.audit` (Hex's own advisory database is broader, so it 
 
 ## Publishing — one package per app
 
-Every app can be packaged for Hex, but only the libraries `commons`, `cryptography`, `executor`, `formatter` and `jwt`
-are published; the demo apps
+Every app can be packaged for Hex, but only the libraries `boot`, `commons`, `cryptography`, `executor`, `formatter`
+and `jwt` are published; the demo apps
 are packaged to test the build and never published. From the umbrella root:
 
 ```sh
 mix package            # build every app's tarball - inspect them first
-mix package.publish    # publish commons, cryptography, executor, formatter and jwt to Hex (needs HEX_API_KEY)
+mix package.publish    # publish boot, commons, cryptography, executor, formatter and jwt to Hex (needs HEX_API_KEY)
 ```
 
 Both set `HEX_BUILD` for their own subprocesses only (see below) and use `mix hex.publish package` rather than bare

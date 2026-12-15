@@ -67,6 +67,8 @@ defmodule SetmyInfo.ExampleService.Router do
 
     # Before the body is read: a request with a bad token is refused unread.
     plug(SetmyInfo.Boot.Security.Authentication, otp_app: :example_service)
+    # Tokens listed in smi.security.jwt.revokedFile (jti per line) are refused too.
+    plug(SetmyInfo.Boot.Security.Revocation, otp_app: :example_service)
     # ADR-0046: an explicit body size limit; JSON only, decoded by the stdlib.
     plug(Plug.Parsers,
         parsers: [:json],
