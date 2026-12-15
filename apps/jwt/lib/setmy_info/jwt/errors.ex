@@ -6,11 +6,15 @@ end
 defmodule SetmyInfo.Jwt.ForbiddenError do
     @moduledoc "A token that must not be trusted: malformed, another algorithm, a bad signature, not yet valid."
     defexception [:message]
+
+    @type t :: %__MODULE__{message: String.t() | nil}
 end
 
 defmodule SetmyInfo.Jwt.ExpiredError do
     @moduledoc "A valid token whose `exp` has passed."
     defexception [:message]
+
+    @type t :: %__MODULE__{message: String.t() | nil}
 end
 
 defmodule SetmyInfo.Jwt.NotParsedError do

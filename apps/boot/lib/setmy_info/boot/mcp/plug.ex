@@ -109,10 +109,10 @@ defmodule SetmyInfo.Boot.Mcp.Plug do
         end
     end
 
-    # Plug.Parsers puts a JSON array under "_json".
+    # Plug.Parsers puts a JSON array under "_json". An unparsed body (Plug.Conn.Unfetched) is a
+    # map too: Mcp.handle/3 answers it as an invalid request.
     defp message(%Plug.Conn{body_params: %{"_json" => list}}) when is_list(list), do: list
-    defp message(%Plug.Conn{body_params: %{} = body}), do: body
-    defp message(_conn), do: nil
+    defp message(%Plug.Conn{body_params: body}), do: body
 
     defp answer(conn, :accepted), do: send_resp(conn, 202, "")
     defp answer(conn, {:reply, reply}), do: Web.json(conn, 200, reply)
