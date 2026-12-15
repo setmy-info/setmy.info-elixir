@@ -36,7 +36,3 @@ defimpl SetmyInfo.Jwt.Model, for: SetmyInfo.Jwt.Token do
     def claims(_token), do: %{}
     def populate(_token, token, _claims), do: token
 end
-
-defimpl String.Chars, for: SetmyInfo.Jwt.Token do
-    def to_string(token), do: SetmyInfo.Jwt.encode(token)
-end

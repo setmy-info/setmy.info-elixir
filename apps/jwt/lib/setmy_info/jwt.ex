@@ -214,3 +214,9 @@ defmodule SetmyInfo.Jwt do
         def unquote(name)(model, key), do: Token.unquote(name)(Model.token(model), key)
     end
 end
+
+# Here and not beside the Model protocol: it calls SetmyInfo.Jwt.encode/1, and model.ex is used
+# by this file, so placing it there made the two files a dependency cycle (mix xref.cycles).
+defimpl String.Chars, for: SetmyInfo.Jwt.Token do
+    def to_string(token), do: SetmyInfo.Jwt.encode(token)
+end
