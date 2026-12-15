@@ -5,6 +5,7 @@ defmodule SetmyInfo.Jwt.ContentTest do
 
     alias SetmyInfo.Jwt
     alias SetmyInfo.Jwt.ExtendedToken
+    alias SetmyInfo.Jwt.Token
 
     # {"alg":"HS256","typ":"JWT"} - the same first part as java-jwt-models'
     @hs256_header "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
@@ -104,7 +105,7 @@ defmodule SetmyInfo.Jwt.ContentTest do
         token_string =
             @service_name |> ExtendedToken.new() |> Data.make_fully_populated_token() |> to_string()
 
-        {:ok, token} = Jwt.parse(SetmyInfo.Jwt.Token.new(@service_name), token_string)
+        {:ok, token} = Jwt.parse(Token.new(@service_name), token_string)
 
         assert token.subject == "312121212120000"
         assert token.claims["uid"] == "#12345"

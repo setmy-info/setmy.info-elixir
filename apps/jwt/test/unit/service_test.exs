@@ -3,6 +3,7 @@ defmodule SetmyInfo.Jwt.ServiceTest do
     use ExUnit.Case, async: true
     use SetmyInfo.Jwt.Data
 
+    alias SetmyInfo.Cryptography.Signing
     alias SetmyInfo.Jwt
     alias SetmyInfo.Jwt.ExtendedToken
     alias SetmyInfo.Jwt.Service
@@ -86,7 +87,7 @@ defmodule SetmyInfo.Jwt.ServiceTest do
                         Data.hs_service(name, algorithm)
 
                     "EdDSA" ->
-                        {private, public} = SetmyInfo.Cryptography.Signing.generate_key_pair()
+                        {private, public} = Signing.generate_key_pair()
 
                         %{
                             Data.hs_service(name, algorithm)

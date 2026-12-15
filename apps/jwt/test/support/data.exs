@@ -9,6 +9,7 @@ defmodule SetmyInfo.Jwt.Data do
     at least the hash size, and HS512 needs 64 bytes.
     """
 
+    alias SetmyInfo.Jwt.ExtendedToken
     alias SetmyInfo.Jwt.Service
 
     @service_name "JWT_FOR_FRONTENDS_SERVICE"
@@ -82,7 +83,7 @@ defmodule SetmyInfo.Jwt.Data do
         |> SetmyInfo.Jwt.put_defaults()
         |> SetmyInfo.Jwt.put_uuid_jwt_id()
         |> SetmyInfo.Jwt.put(subject: "312121212120000", audience: ["Hello", "World", "audience"])
-        |> SetmyInfo.Jwt.ExtendedToken.put(
+        |> ExtendedToken.put(
             user_id: "#12345",
             roles: ["ADMINISTRATOR", "USER"],
             first_name: "FirstName",

@@ -20,6 +20,8 @@ defmodule SetmyInfo.ExampleService.Mcp do
 
     use SetmyInfo.Boot.Mcp.Server
 
+    alias SetmyInfo.Boot.Configuration
+    alias SetmyInfo.Boot.Web
     alias SetmyInfo.ExampleService.Examples
     alias SetmyInfo.ExampleService.Examples.Example
 
@@ -281,11 +283,11 @@ defmodule SetmyInfo.ExampleService.Mcp do
 
     defp errors(changeset) do
         changeset
-        |> SetmyInfo.Boot.Web.changeset_errors()
+        |> Web.changeset_errors()
         |> Enum.map_join("; ", fn {field, messages} -> "#{field} #{Enum.join(messages, ", ")}" end)
     end
 
     defp version, do: :example_service |> Application.spec(:vsn) |> to_string()
 
-    defp profiles, do: SetmyInfo.Boot.Configuration.loaded!(:example_service).profiles_list || []
+    defp profiles, do: Configuration.loaded!(:example_service).profiles_list || []
 end
