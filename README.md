@@ -32,6 +32,14 @@ no workspace-linking problem to solve the way npm/`pip` had to.
   "Services" below). A library: no supervision tree, no port.
 - `example_service` — **not a demo app**: a full stack REST and GraphQL service on `boot`, and the template of new
   services (see "Services" below). Port `8141` (`smi.server.port`), in the Erlang/Elixir block 8140–8149 of hosts-ports.
+- `bpmn` (Hex `setmy_info_bpmn`) — **not a demo app**: a BPMN engine on Rodar, per tenant, persisted in PostgreSQL:
+  instances, steps, variables, user tasks, Elixir and CLI workers, a drained stop ([
+  `apps/bpmn/README.md`](apps/bpmn/README.md)).
+- `bpmn_starter` (Hex `setmy_info_bpmn_starter`) — **not a demo app**: the Spring Boot style starter of `bpmn` for a
+  service on `boot`: its tables, its YAML, its processes and its part in the shutdown ([
+  `apps/bpmn_starter/README.md`](apps/bpmn_starter/README.md)).
+- `bpmn_service` — **not a demo app**: the REST API and the pages (tasklist, processes, administration) of `bpmn`,
+  PostgreSQL only. Port `8143` ([`apps/bpmn_service/README.md`](apps/bpmn_service/README.md)).
 - `demo_module_a` (Hex `setmy_info_demo_module_a`) — base app, depends only on `commons`
 - `demo_module_b` (Hex `setmy_info_demo_module_b`) — the typed worked example: full `@spec` coverage
 - `demo_module_c` (Hex `setmy_info_demo_module_c`) — depends on `a` and `b`; typed and untyped code side by side
@@ -356,6 +364,12 @@ need the same string. Make one with (64 characters, only letters, digits and `+ 
 openssl rand -base64 48
 ```
 
+Encrypted content (`*.enc` of `smi-pki-data-encrypt`, see "Key hierarchy"): `SetmyInfo.Boot.ContentKey.load!/2` unwraps
+its DEK at start from `smi.content.masterKey` and `smi.content.wrappedDek`, two base64 values that a service declares
+empty in its `application.yaml` and gets from the environment (`SMI_CONTENT_MASTER_KEY`, `SMI_CONTENT_WRAPPED_DEK`).
+No key file is read or mounted. The DEK stays in memory, `decrypt/2` opens the envelopes, and `health/1` is an actuator
+check. Both keys empty means no content; a wrong key fails the start without showing the value.
+
 Public, without a token: `/actuator/health` (503 `DOWN` when the database does not answer), `/actuator/health/liveness`,
 `/actuator/health/readiness`, `/actuator/info` (name, version, git branch and commit of the build, profiles, Elixir,
 OTP) and `GET /api/public/hello?name=...`.
@@ -487,11 +501,11 @@ Swagger UI, `/v3/api-docs` and `/graphiql` are on in the `local` and `dev` profi
 with `SMI_API_DOCS_ENABLED` and `SMI_GRAPHQL_GRAPHIQL_ENABLED`. The pages load their scripts from the jsdelivr CDN,
 so the browser needs the internet.
 
-Another profile or port: `SMI_PROFILES=dev`, `SMI_SERVER_PORT=8142` (the next free port of the Elixir block).
+Another profile or port: `SMI_PROFILES=dev`, `SMI_SERVER_PORT=8144` (a free port of the Elixir block).
 
 A new service: copy `apps/example_service` to `apps/<name>`, rename the app, the modules and the
 `EXAMPLE_SERVICE_*` placeholders, give it the next free port of the Erlang/Elixir block 8140–8149 (hosts-ports; 8140
-serves folders, 8141 is example_service), and add
+serves folders, 8141 is example_service, 8143 bpmn_service), and add
 it where the umbrella lists the deployable apps (`mix.exs` `@deployable_apps`, `config/config.exs`, `config/test.exs`,
 `config/live.exs`, `config/runtime.exs`). Its tests follow the three tiers: unit in memory (`Plug.Test`), integration
 with the whole service in the test VM on its own port and SQLite file, e2e against its release daemon.

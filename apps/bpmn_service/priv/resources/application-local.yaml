@@ -1,0 +1,16 @@
+# A developer machine: a local PostgreSQL with the database, users and passwords
+# below (docs in apps/bpmn_service/README.md).
+smi:
+    datasource:
+        password: bpmn_service
+    migration:
+        datasource:
+            password: bpmn_service_owner
+    apiDocs:
+        enabled: true
+    security:
+        jwt:
+            secret: local-development-only-secret-0123456789
+    bpmn:
+        cli:
+            allowedCommands: [echo, smi-*]

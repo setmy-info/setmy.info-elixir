@@ -56,6 +56,9 @@ defmodule SetmyInfo.Boot.Html do
 
     @doc "Sends `html` (a rendered page) as `text/html` with the pages' Content-Security-Policy."
     @spec send(Plug.Conn.t(), pos_integer(), iodata()) :: Plug.Conn.t()
+    # Sobelow's XSS.SendResp flags every variable sent as text/html. `html` is a page of
+    # SetmyInfo.Boot.Html.Engine, whose every output is escaped, under the strict CSP above.
+    # sobelow_skip ["XSS.SendResp"]
     def send(conn, status, html) do
         conn
         |> put_resp_header("content-security-policy", @content_security_policy)

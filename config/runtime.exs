@@ -22,7 +22,16 @@ end
 # (config/test.exs).
 # App list: keep in sync with config/config.exs (see the note there).
 if release = System.get_env("RELEASE_NAME") do
-    for app <- [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d, :example_service] do
+    apps = [
+        :demo_module_a,
+        :demo_module_b,
+        :demo_module_c,
+        :demo_module_d,
+        :example_service,
+        :bpmn_service
+    ]
+
+    for app <- apps do
         config app, serve: Atom.to_string(app) == release
     end
 end
@@ -42,7 +51,14 @@ end
 # HTTP edge settings from the environment of the machine (ADR-0046). Under Mix
 # and in releases this file runs by itself; the installed apps run it from
 # smi-elixir-start. Defaults are in config/config.exs.
-endpoint_apps = [:demo_module_a, :demo_module_b, :demo_module_c, :demo_module_d, :example_service]
+endpoint_apps = [
+    :demo_module_a,
+    :demo_module_b,
+    :demo_module_c,
+    :demo_module_d,
+    :example_service,
+    :bpmn_service
+]
 
 # Address the endpoints listen on: 127.0.0.1 unless SETMY_INFO_HTTP_BIND says
 # otherwise, "0.0.0.0" (or "::") to be reachable from other machines.

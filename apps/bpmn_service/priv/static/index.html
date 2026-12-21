@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>BPMN</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/purecss@3.0.0/build/pure-min.css">
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app">
+    <nav class="top">
+        <router-link to="/tasks">Tasks</router-link>
+        <router-link to="/processes">Processes</router-link>
+        <router-link to="/instances">Instances</router-link>
+        <router-link to="/admin" v-if="store.me && (store.me.admin || store.me.operator)">Administration</router-link>
+        <a href="/swagger-ui.html" target="_blank" rel="noopener" v-if="store.me && store.me.apiDocs">Swagger UI</a>
+        <a href="/v3/api-docs" target="_blank" rel="noopener" v-if="store.me && store.me.apiDocs">OpenAPI</a>
+        <span class="spacer"></span>
+        <span class="who" v-if="store.me">{{ store.me.subject }} @ {{ store.me.tenantId || 'no tenant' }} ({{ store.me.roles.join(', ') }})</span>
+        <label class="token">Token
+            <input type="password" autocomplete="off" placeholder="JWT bearer token" v-model.trim="store.token" @change="tokenChanged">
+        </label>
+    </nav>
+    <div class="banner" v-if="store.me && !store.me.accepting">
+        The service is {{ store.me.phase === 'stopping' ? 'stopping' : 'preparing for a shutdown' }}:
+        no new processes are started; open tasks can still be completed.
+    </div>
+    <div class="error" v-if="store.error">{{ store.error }}</div>
+    <main>
+        <router-view></router-view>
+    </main>
+</div>
+
+<template id="tasks-page">
+    <section>
+        <h2>My tasks</h2>
+        <form class="pure-form" @submit.prevent="load">
+            <label v-if="store.me && store.me.admin"><input type="checkbox" v-model="all" @change="load"> all of the tenant's tasks</label>
+            <button class="pure-button" type="submit">Refresh</button>
+        </form>
+        <p v-if="tasks.length === 0">Nothing to do.</p>
+        <table class="pure-table pure-table-horizontal wide" v-else>
+            <thead>
+            <tr><th>Task</th><th>Process</th><th>Business key</th><th>Assignee</th><th>Candidates</th><th>Created</th></tr>
+            </thead>
+            <tbody>
+            <tr v-for="task in tasks" :key="task.id" class="clickable" @click="open(task)">
+                <td>{{ task.name }}</td>
+                <td>{{ task.definitionKey }}</td>
+                <td>{{ task.businessKey }}</td>
+                <td>{{ task.assignee || '-' }}</td>
+                <td>{{ task.candidateRoles.join(', ') || 'everyone' }}</td>
+                <td>{{ time(task.createdAt) }}</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</template>
+
+<template id="task-page">
+    <section v-if="task">
+        <h2>{{ task.name }} <span :class="'status ' + task.status">{{ task.status }}</span></h2>
+        <p>
+            Process <router-link :to="'/instances/' + task.instanceId">{{ task.definitionKey }} {{ task.businessKey }}</router-link>,
+            assignee {{ task.assignee || 'nobody' }}, candidates {{ task.candidateRoles.join(', ') || 'everyone' }}.
+        </p>
+        <form class="pure-form pure-form-stacked" v-if="task.status === 'open'" @submit.prevent="complete">
+            <fieldset v-if="task.form.length > 0">
+                <template v-for="field in task.form" :key="field.id">
+                    <label v-if="field.type === 'boolean'" class="pure-checkbox">
+                        <input type="checkbox" v-model="values[field.id]"> {{ field.label }}
+                    </label>
+                    <template v-else>
+                        <label :for="'field-' + field.id">{{ field.label }}</label>
+                        <input :id="'field-' + field.id" :type="numeric(field) ? 'number' : 'text'" v-model="values[field.id]">
+                    </template>
+                </template>
+            </fieldset>
+            <fieldset v-else>
+                <label for="variables">Variables (JSON object)</label>
+                <textarea id="variables" rows="8" v-model="json"></textarea>
+            </fieldset>
+            <button class="pure-button pure-button-primary" type="submit">Complete</button>
+            <button class="pure-button" type="button" v-if="!task.assignee" @click="act('claim')">Claim</button>
+            <button class="pure-button" type="button" v-if="task.assignee" @click="act('unclaim')">Give back</button>
+        </form>
+        <div v-else>
+            <p>Completed by {{ task.completedBy }} at {{ time(task.completedAt) }}.</p>
+            <pre>{{ pretty(task.variables) }}</pre>
+        </div>
+    </section>
+</template>
+
+<template id="processes-page">
+    <section>
+        <h2>Processes</h2>
+        <table class="pure-table pure-table-horizontal wide">
+            <thead>
+            <tr><th>Process</th><th>Key</th><th>Version</th><th>Source</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr v-for="definition in definitions" :key="definition.id">
+                <td>{{ definition.name }}</td>
+                <td>{{ definition.key }}</td>
+                <td>{{ definition.version }}</td>
+                <td>{{ definition.shared ? 'shared' : 'tenant' }}</td>
+                <td><button class="pure-button" type="button" @click="select(definition)">Start...</button></td>
+            </tr>
+            </tbody>
+        </table>
+        <form class="pure-form pure-form-stacked" v-if="selected" @submit.prevent="start">
+            <h3>Start {{ selected.name }}</h3>
+            <label for="business-key">Business key</label>
+            <input id="business-key" type="text" v-model.trim="businessKey" placeholder="optional, e.g. an order number">
+            <label for="start-variables">Variables (JSON object)</label>
+            <textarea id="start-variables" rows="6" v-model="json"></textarea>
+            <button class="pure-button pure-button-primary" type="submit" :disabled="!store.me || !store.me.accepting">Start</button>
+            <button class="pure-button" type="button" @click="selected = null">Cancel</button>
+        </form>
+    </section>
+</template>
+
+<template id="instances-page">
+    <section>
+        <h2>Instances</h2>
+        <form class="pure-form" @submit.prevent="load">
+            <select v-model="status" @change="load">
+                <option value="">every status</option>
+                <option v-for="name in statuses" :key="name" :value="name">{{ name }}</option>
+            </select>
+            <button class="pure-button" type="submit">Refresh</button>
+        </form>
+        <table class="pure-table pure-table-horizontal wide">
+            <thead>
+            <tr><th>Process</th><th>Business key</th><th>Status</th><th>Started by</th><th>Started</th><th>Ended</th></tr>
+            </thead>
+            <tbody>
+            <tr v-for="instance in instances" :key="instance.id" class="clickable" @click="open(instance)">
+                <td>{{ instance.definitionKey }} v{{ instance.definitionVersion }}</td>
+                <td>{{ instance.businessKey }}</td>
+                <td><span :class="'status ' + instance.status">{{ instance.status }}</span></td>
+                <td>{{ instance.startedBy }}</td>
+                <td>{{ time(instance.startedAt) }}</td>
+                <td>{{ time(instance.endedAt) }}</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</template>
+
+<template id="instance-page">
+    <section v-if="instance">
+        <h2>{{ instance.definitionKey }} {{ instance.businessKey }} <span :class="'status ' + instance.status">{{ instance.status }}</span></h2>
+        <p>Started by {{ instance.startedBy }} at {{ time(instance.startedAt) }}<span v-if="instance.endedAt">, ended at {{ time(instance.endedAt) }}</span>.</p>
+        <p class="error" v-if="instance.error">{{ instance.error }}</p>
+        <div v-if="store.me && store.me.admin">
+            <button class="pure-button" type="button" v-if="instance.status === 'active' || instance.status === 'incident'" @click="act('suspend')">Suspend</button>
+            <button class="pure-button" type="button" v-if="instance.status === 'suspended'" @click="act('resume')">Resume</button>
+            <button class="pure-button button-danger" type="button" v-if="!ended" @click="act('terminate')">Terminate</button>
+        </div>
+        <h3>Tasks</h3>
+        <table class="pure-table pure-table-horizontal wide">
+            <thead>
+            <tr><th>Task</th><th>Status</th><th>Assignee</th><th>Completed by</th><th>Created</th></tr>
+            </thead>
+            <tbody>
+            <tr v-for="task in instance.tasks" :key="task.id" class="clickable" @click="openTask(task)">
+                <td>{{ task.name }}</td>
+                <td><span :class="'status ' + task.status">{{ task.status }}</span></td>
+                <td>{{ task.assignee || '-' }}</td>
+                <td>{{ task.completedBy || '-' }}</td>
+                <td>{{ time(task.createdAt) }}</td>
+            </tr>
+            </tbody>
+        </table>
+        <h3>Steps</h3>
+        <table class="pure-table pure-table-horizontal wide">
+            <thead>
+            <tr><th>Step</th><th>Worker</th><th>Status</th><th>Attempt</th><th>Error</th><th>Started</th><th>Ended</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr v-for="step in instance.steps" :key="step.id">
+                <td>{{ step.name }}</td>
+                <td>{{ step.worker }}</td>
+                <td><span :class="'status ' + step.status">{{ step.status }}</span></td>
+                <td>{{ step.attempt }} / {{ step.retries + 1 }}</td>
+                <td class="small">{{ step.error }}</td>
+                <td>{{ time(step.startedAt) }}</td>
+                <td>{{ time(step.endedAt) }}</td>
+                <td><button class="pure-button" type="button" v-if="store.me && store.me.admin && (step.status === 'failed' || step.status === 'interrupted')" @click="retry(step)">Retry</button></td>
+            </tr>
+            </tbody>
+        </table>
+        <h3>Variables</h3>
+        <pre>{{ pretty(instance.variables) }}</pre>
+    </section>
+</template>
+
+<template id="admin-page">
+    <section>
+        <h2>Administration</h2>
+        <div class="pure-g">
+            <div class="pure-u-1 pure-u-md-1-2 card" v-if="store.me && store.me.operator">
+                <h3>Service</h3>
+                <p v-if="lifecycle">
+                    <span :class="'status ' + lifecycle.phase">{{ lifecycle.phase }}</span>
+                    since {{ time(lifecycle.since) }}<span v-if="lifecycle.reason">: {{ lifecycle.reason }}</span>
+                </p>
+                <form class="pure-form pure-form-stacked" @submit.prevent="prepare">
+                    <label for="reason">Reason</label>
+                    <input id="reason" type="text" v-model.trim="reason" placeholder="e.g. release 1.11">
+                    <button class="pure-button pure-button-primary" type="submit" :disabled="!lifecycle || lifecycle.phase !== 'running'">Prepare for shutdown</button>
+                    <button class="pure-button" type="button" :disabled="!lifecycle || lifecycle.phase !== 'preparing_shutdown'" @click="cancel">Cancel the preparation</button>
+                    <button class="pure-button button-danger" type="button" :disabled="!lifecycle || lifecycle.phase === 'stopping'" @click="shutdown">Shut down now</button>
+                </form>
+                <p class="small">
+                    Preparing stops new processes and steps; running steps go on to their end. A stop (SIGTERM, a
+                    deploy, or the button) then drains what is left, and the next start continues every process
+                    where it waited.
+                </p>
+            </div>
+            <div class="pure-u-1 pure-u-md-1-2 card" v-if="engine">
+                <h3>Engine</h3>
+                <table class="pure-table">
+                    <tbody>
+                    <tr><td>Accepting</td><td>{{ engine.accepting ? 'yes' : 'no' }}</td></tr>
+                    <tr><td>Node</td><td>{{ engine.node }}</td></tr>
+                    <tr><td>Running steps</td><td>{{ engine.runningSteps }} of at most {{ engine.maxRunningSteps }}</td></tr>
+                    <tr><td>Instances loaded</td><td>{{ engine.loadedInstances }}</td></tr>
+                    <tr><td>Steps</td><td>{{ counts(engine.steps) }}</td></tr>
+                    <tr><td>Instances</td><td>{{ counts(engine.instances) }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card" v-if="store.me && store.me.admin">
+            <h3>Deploy a process definition</h3>
+            <form class="pure-form pure-form-stacked" @submit.prevent="deploy">
+                <input type="file" accept=".bpmn,.xml" @change="readFile">
+                <textarea rows="8" v-model="xml" placeholder="or paste the BPMN XML"></textarea>
+                <button class="pure-button pure-button-primary" type="submit" :disabled="!xml">Deploy</button>
+            </form>
+            <p v-if="deployed">Deployed {{ deployed.key }} version {{ deployed.version }}.</p>
+        </div>
+    </section>
+</template>
+
+<script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/vue-router@4.5.0/dist/vue-router.global.prod.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

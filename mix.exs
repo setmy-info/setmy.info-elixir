@@ -228,8 +228,9 @@ defmodule SetmyInfo.Elixir.MixProject do
             # high-confidence findings only: commons' whole job is reading a
             # caller-supplied config path, which Sobelow reports as a low-confidence
             # Traversal.FileModule finding. It stays printed, it just does not fail
-            # the build.
-            sobelow: ["cmd mix sobelow --no-router --private --exit medium"],
+            # the build. `--skip` honours `# sobelow_skip [...]` comments: each one is
+            # a reviewed false positive, its reason in a comment above it.
+            sobelow: ["cmd mix sobelow --no-router --private --skip --exit medium"],
             # Build every app's Hex tarball, and publish them, with HEX_BUILD set for
             # exactly these two runs and nothing else. The variable makes demo_module_c's
             # and demo_module_d's `sibling/2` add the `:hex` option their siblings need to
@@ -394,12 +395,28 @@ defmodule SetmyInfo.Elixir.MixProject do
         :demo_module_b,
         :demo_module_c,
         :demo_module_d,
-        :example_service
+        :example_service,
+        :bpmn_service
     ]
+
+    # The releases the integration and e2e tiers start as daemons and test against: the
+    # deployable apps but bpmn_service, which needs PostgreSQL (its tables are PostgreSQL
+    # only), while the tiers run on SQLite.
+    @daemon_apps @deployable_apps -- [:bpmn_service]
 
     # Everything that ships and therefore gets an SBOM and security reports:
     # the deployable apps plus the published libraries.
-    @report_apps @deployable_apps ++ [:boot, :commons, :cryptography, :executor, :formatter, :jwt]
+    @library_apps [
+        :boot,
+        :bpmn,
+        :bpmn_starter,
+        :commons,
+        :cryptography,
+        :executor,
+        :formatter,
+        :jwt
+    ]
+    @report_apps @deployable_apps ++ @library_apps
 
     defp releases do
         Map.new(@deployable_apps, fn app ->
@@ -430,15 +447,15 @@ defmodule SetmyInfo.Elixir.MixProject do
         # wait until each port is actually released before rebuilding on top.
         # The ports are taken before the stop: a port that is configuration of the
         # service itself (example_service's YAML) is known only to its running release.
-        ports = Enum.map(@deployable_apps, &{&1, release_port(&1)})
-        Enum.each(@deployable_apps, &release_cmd(&1, "stop"))
+        ports = Enum.map(@daemon_apps, &{&1, release_port(&1)})
+        Enum.each(@daemon_apps, &release_cmd(&1, "stop"))
         Enum.each(ports, fn {app, port} -> port && wait_for_port_free(app, port) end)
-        release_all(["--overwrite", "--quiet"])
-        Enum.each(@deployable_apps, &release_cmd(&1, "daemon"))
-        Enum.each(@deployable_apps, &wait_for_port/1)
+        Enum.each(@daemon_apps, &Mix.Task.rerun("release", [to_string(&1), "--overwrite", "--quiet"]))
+        Enum.each(@daemon_apps, &release_cmd(&1, "daemon"))
+        Enum.each(@daemon_apps, &wait_for_port/1)
         # The port answering is not proof it is OUR daemon (a stray listener would
         # pass too); `bin/<app> pid` only succeeds against the running release.
-        Enum.each(@deployable_apps, &assert_running/1)
+        Enum.each(@daemon_apps, &assert_running/1)
     end
 
     defp assert_running(app) do
@@ -451,7 +468,7 @@ defmodule SetmyInfo.Elixir.MixProject do
     # post-integration-test / post-e2e-test: idempotent - a daemon that is not
     # running just makes `bin/<app> stop` exit non-zero, which is ignored.
     defp servers_stop(_args) do
-        Enum.each(@deployable_apps, &release_cmd(&1, "stop"))
+        Enum.each(@daemon_apps, &release_cmd(&1, "stop"))
     end
 
     defp release_bin(app),
@@ -565,7 +582,7 @@ defmodule SetmyInfo.Elixir.MixProject do
             {output, _} =
                 System.cmd(
                     mix_executable(),
-                    ["sobelow", "--no-router", "--private", "--format", "json", "--out", out],
+                    ["sobelow", "--no-router", "--private", "--skip", "--format", "json", "--out", out],
                     cd: Path.join("apps", to_string(app)),
                     env: env
                 )

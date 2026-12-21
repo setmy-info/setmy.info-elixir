@@ -1,0 +1,54 @@
+application:
+    name: bpmn_service
+smi:
+    server:
+        port: 8143
+    # PostgreSQL only: the engine's tables use jsonb, text arrays and a GIN index.
+    datasource:
+        adapter: postgres
+        hostname: localhost
+        port: 5432
+        database: bpmn_service
+        username: bpmn_service
+        password: ""
+        poolSize: 10
+    migration:
+        enabled: true
+        datasource:
+            username: bpmn_service_owner
+            password: ""
+    apiDocs:
+        enabled: false
+    security:
+        jwt:
+            algorithm: HS256
+            secret: ""
+            publicKey: ""
+            issuer: ""
+            audience: ""
+            rolesClaim: roles
+            tenantClaim: tenantId
+            revokedFile: ""
+    # SetmyInfo.Boot.Lifecycle: the drain at a stop, and who may prepare the service for it.
+    # Set Kubernetes' terminationGracePeriodSeconds above shutdownTimeout.
+    lifecycle:
+        shutdownTimeout: 30000
+        roles: [admin]
+        shutdownEndpoint:
+            enabled: true
+    # SetmyInfo.BpmnStarter: the engine (apps/bpmn_starter/README.md).
+    bpmn:
+        # *.bpmn deployed at start, shared by every tenant; "": this app's priv/bpmn.
+        definitionsPath: ""
+        adminRoles: [admin]
+        maxRunningSteps: 50
+        retryBackoff: 10000
+        maxVariablesBytes: 1000000
+        # Worker type: module, over the built-in cli (the greeting worker is registered in code).
+        workers: {}
+        cli:
+            # The commands CLI tasks may run: names, or a prefix with * (smi-*). echo: the example.
+            allowedCommands: [echo]
+            # May a tenant's deployed definition run commands? Only the service's own files do.
+            apiDefinitions: false
+            timeout: 60000

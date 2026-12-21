@@ -1,0 +1,12 @@
+smi:
+    datasource:
+        hostname: "${BPMN_SERVICE_DB_HOSTNAME}"
+        password: "${BPMN_SERVICE_DB_PASSWORD}"
+    migration:
+        datasource:
+            password: "${BPMN_SERVICE_DB_OWNER_PASSWORD}"
+    apiDocs:
+        enabled: true
+    security:
+        jwt:
+            secret: "${BPMN_SERVICE_JWT_SECRET}"

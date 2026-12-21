@@ -45,6 +45,10 @@ defmodule SetmyInfo.Boot.Repo do
     service itself runs with a user that has rights on rows only - Spring
     Boot's `spring.liquibase.*` next to `spring.datasource.*`. Call it at
     start, before the repository is supervised; `enabled: false` skips it.
+
+    A starter that brings tables of its own (`bpmn_starter`) has its own
+    migrations directory; `migrate!/1` takes it as an extra path, so both
+    run in one go, in version order, recorded in the same `schema_migrations`.
     """
 
     alias Ecto.Adapters.SQL
@@ -97,9 +101,14 @@ defmodule SetmyInfo.Boot.Repo do
             @spec child_spec(keyword()) :: Supervisor.child_spec()
             def child_spec(opts), do: repo().child_spec(opts)
 
-            @doc "Runs the migrations under the migration credentials, see `SetmyInfo.Boot.Repo`."
-            @spec migrate!() :: [integer()]
-            def migrate!, do: unquote(__MODULE__).migrate!(repo(), @otp_app)
+            @doc """
+            Runs the migrations under the migration credentials, see `SetmyInfo.Boot.Repo`:
+            the app's own and those of `extra_paths` (a starter's, such as
+            `SetmyInfo.BpmnStarter.migrations_path/0`).
+            """
+            @spec migrate!([Path.t()]) :: [integer()]
+            def migrate!(extra_paths \\ []),
+                do: unquote(__MODULE__).migrate!(repo(), @otp_app, extra_paths)
 
             @doc "`:ok` when the database answers, `:error` otherwise: the actuator's db check."
             @spec health() :: :ok | :error
@@ -201,17 +210,19 @@ defmodule SetmyInfo.Boot.Repo do
     def create_database_directory!(database), do: database |> Path.dirname() |> File.mkdir_p!()
 
     @doc """
-    Runs `app`'s `priv/repo/migrations` up on a temporary instance of `repo`
-    started with the migration datasource. Returns the versions run; `[]`
-    when `smi.migration.enabled` is `false`.
+    Runs `app`'s `priv/repo/migrations` and the directories of `extra_paths`
+    up on a temporary instance of `repo` started with the migration
+    datasource. Returns the versions run; `[]` when `smi.migration.enabled`
+    is `false`.
     """
-    @spec migrate!(module(), atom()) :: [integer()]
-    def migrate!(repo, app) do
+    @spec migrate!(module(), atom(), [Path.t()]) :: [integer()]
+    def migrate!(repo, app, extra_paths \\ []) do
         if Configuration.get(app, "smi.migration.enabled", true) do
             {:ok, pid} = repo.start_link(name: nil, datasource_sections: [@migration_datasource])
+            paths = [Application.app_dir(app, "priv/repo/migrations") | extra_paths]
 
             try do
-                Ecto.Migrator.run(repo, Application.app_dir(app, "priv/repo/migrations"), :up,
+                Ecto.Migrator.run(repo, paths, :up,
                     all: true,
                     dynamic_repo: pid,
                     log: :info
