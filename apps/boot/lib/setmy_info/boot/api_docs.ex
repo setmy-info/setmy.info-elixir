@@ -44,6 +44,10 @@ defmodule SetmyInfo.Boot.ApiDocs do
 
     @doc "The Swagger UI page over `url` when `smi.apiDocs.enabled`, 404 otherwise."
     @spec swagger_ui(Plug.Conn.t(), atom(), String.t()) :: Plug.Conn.t()
+    # Sobelow's XSS.SendResp flags every variable sent as text/html. The page is a constant
+    # with the app's name (HTML-escaped) and the spec's URL (a JSON string with < > & escaped)
+    # from the router's code, nothing of the request.
+    # sobelow_skip ["XSS.SendResp"]
     def swagger_ui(conn, app, url \\ "/v3/api-docs") do
         if enabled?(app, "smi.apiDocs.enabled") do
             conn
@@ -67,6 +71,15 @@ defmodule SetmyInfo.Boot.ApiDocs do
 
     defp not_found(conn), do: Web.json(conn, 404, %{error: "not_found"})
 
+    # A JSON string that cannot end the <script> element or start markup inside it.
+    defp script_string(text) do
+        text
+        |> JSON.encode!()
+        |> String.replace("<", "\\u003c")
+        |> String.replace(">", "\\u003e")
+        |> String.replace("&", "\\u0026")
+    end
+
     defp swagger_ui_page(title, url) do
         cdn = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@#{@swagger_ui_version}"
 
@@ -75,14 +88,14 @@ defmodule SetmyInfo.Boot.ApiDocs do
         <html lang="en">
         <head>
         <meta charset="utf-8">
-        <title>#{title} - Swagger UI</title>
+        <title>#{Plug.HTML.html_escape(title)} - Swagger UI</title>
         <link rel="stylesheet" href="#{cdn}/swagger-ui.css">
         </head>
         <body>
         <div id="swagger-ui"></div>
         <script src="#{cdn}/swagger-ui-bundle.js"></script>
         <script>
-        window.ui = SwaggerUIBundle({url: #{JSON.encode!(url)}, dom_id: "#swagger-ui", persistAuthorization: true});
+        window.ui = SwaggerUIBundle({url: #{script_string(url)}, dom_id: "#swagger-ui", persistAuthorization: true});
         </script>
         </body>
         </html>

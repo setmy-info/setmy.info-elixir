@@ -75,4 +75,6 @@ default, plus `smi-*` locally), and only from the service's own `priv/bpmn` file
 ## Tests
 
 The integration and e2e tiers of the umbrella run on SQLite. This service is released (`mix release.all`) but not
-started as a daemon by those tiers (`@daemon_apps` in the umbrella's `mix.exs`), because it needs PostgreSQL.
+started as a daemon by those tiers (`@daemon_apps` in the umbrella's `mix.exs`), because it needs PostgreSQL. For the
+same reason its router, API and application, and the engine's PostgreSQL modules, are in `skip_files` of the
+umbrella's `coveralls.json`; the rest has unit tests.

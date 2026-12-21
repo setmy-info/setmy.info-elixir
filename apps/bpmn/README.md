@@ -76,7 +76,7 @@ deployment command.
 | `command`                           | the program; it must be in `cli.allowedCommands` (a name, or a prefix like `smi-*`)           |
 | `args`                              | a JSON array (`["report", "${orderId}"]`) or a shell-like string; `${...}` per argument       |
 | `env`                               | a JSON object of environment variables, `${...}` in the values                                |
-| `cd`, `timeout`, `successExitCodes` | working directory, milliseconds, a JSON array (default `[0]`)                                 |
+| `cd`, `timeout`, `successExitCodes` | working directory, milliseconds, comma-separated exit statuses (default `0`, e.g. `0,3`)      |
 | `input` / `inputVariable`           | text, or a variable as JSON, written to a private temporary file whose path is `${inputFile}` |
 | `outputVariable`                    | where the output goes (default `<taskId>_output`, at most 64 KB); `<taskId>_exit_status` too  |
 

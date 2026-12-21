@@ -43,7 +43,9 @@ defmodule SetmyInfo.Bpmn.Engine do
     rescue
         error -> {:error, "Rodar cannot load the BPMN XML: #{Exception.message(error)}"}
     catch
-        :exit, reason -> {:error, "Rodar cannot load the BPMN XML: #{inspect(reason, limit: 5)}"}
+        # erlsom, Rodar's XML parser, throws on malformed XML.
+        kind, reason when kind in [:exit, :throw] ->
+            {:error, "Rodar cannot load the BPMN XML: #{inspect(reason, limit: 5)}"}
     end
 
     @doc "Registers `process` under `key` for `start/2` and `load/1`."

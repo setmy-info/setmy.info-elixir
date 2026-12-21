@@ -1,20 +1,44 @@
 defmodule SetmyInfo.BpmnStarterTest do
-    use ExUnit.Case, async: true
+    use ExUnit.Case, async: false
 
     alias SetmyInfo.Boot.Configuration
     alias SetmyInfo.Boot.Security.Principal
     alias SetmyInfo.BpmnStarter
+    alias SetmyInfo.Bpmn.Config
+    alias SetmyInfo.Bpmn.Workers.Cli
     alias SetmyInfo.BpmnStarter.Participant
     alias SetmyInfo.Commons.Config.Application, as: ApplicationConfig
 
-    @app :bpmn_starter_test
+    # A real app: the default definitions path is the app's priv/bpmn.
+    @app :bpmn_starter
     @custom :bpmn_starter_custom_test
+    @bad :bpmn_starter_bad_test
 
     setup_all do
         Configuration.put(@app, %ApplicationConfig{merged_configuration: %{}, profiles_list: []})
 
         Configuration.put(@custom, %ApplicationConfig{
-            merged_configuration: %{"smi" => %{"bpmn" => %{"adminRoles" => ["boss"]}}},
+            merged_configuration: %{
+                "smi" => %{
+                    "bpmn" => %{
+                        "adminRoles" => ["boss"],
+                        "definitionsPath" => "/srv/bpmn",
+                        "maxRunningSteps" => 5,
+                        "retryBackoff" => 0,
+                        "workers" => %{"shell" => "SetmyInfo.Bpmn.Workers.Cli"},
+                        "cli" => %{"allowedCommands" => ["git", 7], "apiDefinitions" => true}
+                    }
+                }
+            },
+            profiles_list: []
+        })
+
+        Configuration.put(@bad, %ApplicationConfig{
+            merged_configuration: %{
+                "smi" => %{
+                    "bpmn" => %{"definitionsPath" => "/srv", "workers" => %{"x" => "No.Such.Worker"}}
+                }
+            },
             profiles_list: []
         })
 
@@ -43,6 +67,31 @@ defmodule SetmyInfo.BpmnStarterTest do
         assert BpmnStarter.admin_roles(@custom) == ["boss"]
         principal = %Principal{subject: "bob", tenant_id: "t1", roles: ["boss"]}
         assert BpmnStarter.actor(principal, @custom).admin
+    end
+
+    test "configures the engine from the YAML, defaults where a value is missing or wrong" do
+        assert BpmnStarter.child_specs(@custom, __MODULE__) == [SetmyInfo.Bpmn.Supervisor]
+
+        config = Config.get()
+        assert config.repo == __MODULE__
+        assert config.definitions_path == "/srv/bpmn"
+        assert config.max_running_steps == 5
+        assert config.retry_backoff == 10_000
+        assert config.workers == %{"shell" => Cli}
+        assert config.cli_allowed_commands == ["git"]
+        assert config.cli_api_definitions
+        assert Application.get_env(:rodar, :persistence)[:auto_dehydrate]
+
+        BpmnStarter.configure!(@app, __MODULE__, workers: %{"own" => Cli})
+        assert Config.get().workers == %{"own" => Cli}
+        assert Config.get().definitions_path == Application.app_dir(@app, "priv/bpmn")
+        assert BpmnStarter.admin_roles(@app) == ["admin"]
+    end
+
+    test "a worker that is not a module fails the start" do
+        assert_raise ArgumentError, ~r/not a module/, fn ->
+            BpmnStarter.configure!(@bad, __MODULE__)
+        end
     end
 
     test "the participant is named bpmn" do

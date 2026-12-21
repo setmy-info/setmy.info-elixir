@@ -733,6 +733,11 @@ Notes on the two that are not simply the stock invocation:
   current directory, and per-app runs happen inside `apps/<name>/`). Each app declares
   `test_coverage: [tool: ExCoveralls]` itself — without it, `mix test --cover` silently falls back to Mix's built-in
   cover tool for that app.
+- **`coveralls.json` `skip_files`** leaves out what the tiers cannot run: the demo apps' endpoints, and the BPMN modules
+  that need PostgreSQL (the engine's stores and runtime, the `bpmn` facade, `bpmn_service`'s router, API and
+  application), because the tiers run on SQLite. Everything else of `bpmn`, `bpmn_starter` and `bpmn_service` is
+  unit tested: the model, the Rodar engine in memory, the workers, the CLI worker with real commands, the starter's
+  configuration. A PostgreSQL tier would take these entries out again.
 
 Two ignore lists, one per audit tool, same discipline — each entry documents why a finding is accepted and when it must
 be re-reviewed, never a blanket suppression: `.mix_audit_ignore` for mix_audit, and `hex: [ignore_advisories:]`
