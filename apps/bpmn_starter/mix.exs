@@ -4,7 +4,7 @@ defmodule BpmnStarter.MixProject do
     def project do
         [
             app: :bpmn_starter,
-            version: "1.10.0",
+            version: "1.12.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
