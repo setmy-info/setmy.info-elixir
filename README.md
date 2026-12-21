@@ -347,6 +347,15 @@ specific values as placeholders: `EXAMPLE_SERVICE_DB_HOSTNAME`, `EXAMPLE_SERVICE
 fails without a JWT secret of at least 32 bytes. The PostgreSQL database and its two users (`example_service` for rows,
 `example_service_owner` for the schema) are created by the database administrator, as for a Spring Boot service.
 
+The JWT secret (`smi.security.jwt.secret`, `SMI_SECURITY_JWT_SECRET` or `EXAMPLE_SERVICE_JWT_SECRET` per profile) is
+used exactly as written - the HS256 key is the string's bytes, not base64-decoded. At least 32 bytes, 64 recommended
+(over 64 adds nothing: HMAC hashes a longer key down first); the service and whoever signs tokens (`smi-jwt-create`)
+need the same string. Make one with (64 characters, only letters, digits and `+ / =`, so no quoting is needed):
+
+```sh
+openssl rand -base64 48
+```
+
 Public, without a token: `/actuator/health` (503 `DOWN` when the database does not answer), `/actuator/health/liveness`,
 `/actuator/health/readiness`, `/actuator/info` (name, version, git branch and commit of the build, profiles, Elixir,
 OTP) and `GET /api/public/hello?name=...`.
