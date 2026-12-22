@@ -235,12 +235,11 @@ pipeline {
                 // Gates first (each fails the build on a finding), documents second.
                 runCommand 'mix format --check-formatted'
                 runCommand 'mix quality'
-                // Security checks report only: findings are printed in the log, but never
-                // fail the build or the stage. The JSON reports from `mix reports`
+                // Security checks are informational: findings are printed in the log, but the
+                // step itself always succeeds, so neither the build nor the stage is marked.
+                // `|| exit 0` works in both sh and bat. The JSON reports from `mix reports`
                 // (reports/security/) are archived by post/always.
-                catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS', message: 'Security findings (informational only)') {
-                    runCommand 'mix security'
-                }
+                runCommand 'mix security || exit 0'
                 runCommand 'mix reports'
 
                 echo 'Put here site deploy'
