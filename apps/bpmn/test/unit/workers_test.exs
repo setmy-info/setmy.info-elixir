@@ -48,8 +48,10 @@ defmodule SetmyInfo.Bpmn.WorkersTest do
         assert Workers.run(Answers, job("ok")) == {:ok, %{"done" => true}}
         assert Workers.run(Answers, job("error")) == {:error, ":broken"}
         assert Workers.run(Answers, job("bpmn")) == {:bpmn_error, ":E1", "rejected"}
+
         assert {:error, "SetmyInfo.Bpmn.WorkersTest.Answers raised: boom"} =
-                   Workers.run(Answers, job("raise"))
+                 Workers.run(Answers, job("raise"))
+
         assert {:error, _exited} = Workers.run(Answers, job("exit"))
         assert {:error, _answered} = Workers.run(Answers, job("other"))
     end

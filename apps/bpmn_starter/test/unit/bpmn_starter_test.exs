@@ -3,9 +3,9 @@ defmodule SetmyInfo.BpmnStarterTest do
 
     alias SetmyInfo.Boot.Configuration
     alias SetmyInfo.Boot.Security.Principal
-    alias SetmyInfo.BpmnStarter
     alias SetmyInfo.Bpmn.Config
     alias SetmyInfo.Bpmn.Workers.Cli
+    alias SetmyInfo.BpmnStarter
     alias SetmyInfo.BpmnStarter.Participant
     alias SetmyInfo.Commons.Config.Application, as: ApplicationConfig
 

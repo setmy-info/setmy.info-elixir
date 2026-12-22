@@ -12,6 +12,7 @@ defmodule SetmyInfo.Bpmn.Workers.CliTest do
             cli_allowed_commands: ["echo", "cat", "printenv", "sh"],
             cli_timeout: 10_000
         )
+
         :ok
     end
 
@@ -53,10 +54,10 @@ defmodule SetmyInfo.Bpmn.Workers.CliTest do
         }
 
         assert Cli.execute(job(headers, %{"name" => "Ann Lee"})) ==
-                   {:ok, %{"said" => "Hello Ann Lee\n", "Run_exit_status" => 0}}
+                 {:ok, %{"said" => "Hello Ann Lee\n", "Run_exit_status" => 0}}
 
         assert {:ok, %{"Run_output" => "a b c\n"}} =
-                   Cli.execute(job(%{"command" => "echo", "args" => ~s(a "b" c)}))
+                 Cli.execute(job(%{"command" => "echo", "args" => ~s(a "b" c)}))
     end
 
     test "gives environment variables and an input file" do
@@ -65,6 +66,7 @@ defmodule SetmyInfo.Bpmn.Workers.CliTest do
             "args" => ~s(["GREETING"]),
             "env" => ~s({"GREETING": "Tere ${name}"})
         }
+
         assert {:ok, %{"Run_output" => "Tere Mari\n"}} = Cli.execute(job(env, %{"name" => "Mari"}))
 
         input = %{"command" => "cat", "args" => ~s(["${inputFile}"]), "inputVariable" => "order"}
@@ -81,7 +83,7 @@ defmodule SetmyInfo.Bpmn.Workers.CliTest do
         assert reason =~ "broken"
 
         assert {:ok, %{"Run_exit_status" => 3}} =
-                   Cli.execute(job(Map.put(failing, "successExitCodes", "0, 3")))
+                 Cli.execute(job(Map.put(failing, "successExitCodes", "0, 3")))
     end
 
     test "refuses what may not run or is wrong" do

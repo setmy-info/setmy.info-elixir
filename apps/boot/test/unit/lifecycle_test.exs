@@ -118,7 +118,7 @@ defmodule SetmyInfo.Boot.LifecycleTest do
         assert {200, %{"phase" => "running", "accepting" => true}} = call(:get, "/")
 
         assert {200, %{"phase" => "preparing_shutdown", "reason" => "maintenance"}} =
-                   call(:post, "/prepare-shutdown", %{"reason" => "maintenance"})
+                 call(:post, "/prepare-shutdown", %{"reason" => "maintenance"})
 
         assert {200, %{"phase" => "running"}} = call(:post, "/cancel-shutdown")
         assert {404, _body} = call(:post, "/shutdown")

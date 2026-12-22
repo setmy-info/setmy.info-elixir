@@ -26,7 +26,8 @@ defmodule SetmyInfo.Bpmn.SchemaTest do
         }
 
         assert %{id: "i1", status: :active, variables: %{"a" => 1}, endedAt: nil} =
-                   Instance.to_view(instance)
+                 Instance.to_view(instance)
+
         assert Instance.public_variables(nil) == %{}
         assert :completed in Instance.statuses()
         assert Instance.final?(:terminated)
@@ -35,7 +36,7 @@ defmodule SetmyInfo.Bpmn.SchemaTest do
 
     test "a step's and a task's view" do
         assert %{id: 5, name: "Run", status: :failed} =
-                   Step.to_view(%Step{id: 5, element_id: "Run", status: :failed, started_at: @at})
+                 Step.to_view(%Step{id: 5, element_id: "Run", status: :failed, started_at: @at})
 
         assert :interrupted in Step.open_statuses()
 
@@ -49,7 +50,7 @@ defmodule SetmyInfo.Bpmn.SchemaTest do
         }
 
         assert %{name: "Review", definitionKey: "order", businessKey: "B-1", createdAt: _at} =
-                   Task.to_view(task)
+                 Task.to_view(task)
 
         refute Map.has_key?(Task.to_view(%{task | instance: nil}), :definitionKey)
     end
