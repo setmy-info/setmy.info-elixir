@@ -72,6 +72,50 @@ defmodule SetmyInfo.Boot.RepoTest do
         end
     end
 
+    describe "validate!/1" do
+        @datasource %{
+            "adapter" => "postgres",
+            "hostname" => "db1",
+            "database" => "example",
+            "username" => "app",
+            "password" => "secret"
+        }
+
+        test "PostgreSQL does not start without its host, database, user or password" do
+            put_config(:boot_repo_valid, %{"datasource" => @datasource})
+            assert Repo.validate!(:boot_repo_valid) == :ok
+
+            for name <- ["hostname", "database", "username", "password"], value <- [nil, "", " "] do
+                put_config(:boot_repo_missing, %{"datasource" => Map.put(@datasource, name, value)})
+
+                error = assert_raise ArgumentError, fn -> Repo.validate!(:boot_repo_missing) end
+                assert error.message =~ "PostgreSQL needs smi.datasource.#{name}"
+
+                assert_raise ArgumentError, fn ->
+                    Repo.migrate!(MyService.Repo.Postgres, :boot_repo_missing)
+                end
+            end
+        end
+
+        test "a migration user needs its password, unless migrations are off" do
+            migration = %{"datasource" => %{"username" => "owner", "password" => ""}}
+            put_config(:boot_repo_owner, %{"datasource" => @datasource, "migration" => migration})
+
+            assert_raise ArgumentError, ~r/smi.migration.datasource.password/, fn ->
+                Repo.validate!(:boot_repo_owner)
+            end
+
+            off = Map.put(migration, "enabled", false)
+            put_config(:boot_repo_owner, %{"datasource" => @datasource, "migration" => off})
+            assert Repo.validate!(:boot_repo_owner) == :ok
+        end
+
+        test "SQLite needs none of them" do
+            put_config(:boot_repo_file, %{"datasource" => %{"adapter" => "sqlite3"}})
+            assert Repo.validate!(:boot_repo_file) == :ok
+        end
+    end
+
     describe "repo/2" do
         test "selects the repository of the configured adapter" do
             put_config(:boot_repo_postgres, %{"datasource" => %{"adapter" => "postgres"}})
@@ -105,6 +149,6 @@ defmodule SetmyInfo.Boot.RepoTest do
     end
 
     test "health/1 is :error for a repository that is not running" do
-        assert SetmyInfo.Boot.Repo.health(SetmyInfo.Boot.RepoTest.NotStarted) == :error
+        assert Repo.health(SetmyInfo.Boot.RepoTest.NotStarted) == :error
     end
 end

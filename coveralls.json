@@ -4,8 +4,6 @@
         "minimum_coverage": 90
     },
     "skip_files": [
-        "lib/setmy_info/demo_module_[a-d]/application.ex",
-        "lib/setmy_info/demo_module_[a-d]/web.ex",
         "lib/setmy_info/bpmn.ex",
         "lib/setmy_info/bpmn/(definitions|deployments|instances|runtime|steps|supervisor|tasks).ex",
         "lib/setmy_info/bpmn/engine/service_handler.ex",

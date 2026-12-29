@@ -9,7 +9,10 @@ defmodule SetmyInfo.ExampleService.ServerTest do
 
     use ExUnit.Case, async: true
 
+    import ExUnit.CaptureIO
+
     alias SetmyInfo.Boot.Configuration
+    alias SetmyInfo.ExampleService.Cli
     alias SetmyInfo.ExampleService.Client
 
     @moduletag :e2e
@@ -20,7 +23,7 @@ defmodule SetmyInfo.ExampleService.ServerTest do
         %{
             port: Configuration.fetch!(:example_service, "smi.server.port"),
             secret: Configuration.fetch!(:example_service, "smi.security.jwt.secret"),
-            tenant: "e2e-#{System.unique_integer([:positive])}"
+            tenant: Client.unique("e2e")
         }
     end
 
@@ -33,6 +36,19 @@ defmodule SetmyInfo.ExampleService.ServerTest do
 
         assert Client.request(:get, port, "/api/public/hello", nil) ==
                  {200, %{"message" => "Hello, World!"}}
+    end
+
+    test "the CLI tool: --health of the running service, exit status 1 for another answer",
+         context do
+        url = "http://127.0.0.1:#{context.port}"
+
+        assert capture_io(fn -> assert Cli.main(["--health", url <> "/actuator/health"]) == 0 end) =~
+                 "UP"
+
+        assert capture_io(:stderr, fn ->
+                 assert Cli.main(["--health", url <> "/api/examples"]) == 1
+               end) =~
+                   "answers 401"
     end
 
     test "the API refuses a request without a token", %{port: port} do
@@ -59,7 +75,7 @@ defmodule SetmyInfo.ExampleService.ServerTest do
     end
 
     test "GraphQL: create and read in one tenant", %{port: port, secret: secret} do
-        token = Client.token(secret, ["admin"], "e2e-graphql-#{System.unique_integer([:positive])}")
+        token = Client.token(secret, ["admin"], Client.unique("e2e-graphql"))
 
         assert {200, %{"data" => %{"createExample" => %{"id" => id}}}} =
                  Client.graphql(port, token, ~s|mutation { createExample(text: "Tere") { id } }|)

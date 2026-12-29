@@ -4,7 +4,7 @@ defmodule ExampleService.MixProject do
     def project do
         [
             app: :example_service,
-            version: "1.12.0",
+            version: "1.14.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
@@ -58,8 +58,19 @@ defmodule ExampleService.MixProject do
     # An umbrella sibling: `:hex` only while a package is built (HEX_BUILD, set
     # by `mix package`), see "Why HEX_BUILD" in the umbrella README.
     defp sibling(app, hex_package) do
-        if System.get_env("HEX_BUILD") not in [nil, ""],
-            do: {app, "~> 1.7", in_umbrella: true, hex: hex_package},
-            else: {app, "~> 1.7", in_umbrella: true}
+        hex_build? = System.get_env("HEX_BUILD") not in [nil, ""]
+        packaging? = List.first(System.argv()) in ["hex.build", "hex.publish"]
+
+        cond do
+            hex_build? ->
+                {app, "~> 1.7", in_umbrella: true, hex: hex_package}
+
+            # No project yet: this app itself is packaged, it is not loaded as a dependency.
+            packaging? and Mix.Project.get() == nil ->
+                Mix.raise("Set HEX_BUILD=1, see \"Why HEX_BUILD\" in the umbrella README")
+
+            true ->
+                {app, "~> 1.7", in_umbrella: true}
+        end
     end
 end

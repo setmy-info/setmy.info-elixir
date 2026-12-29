@@ -16,10 +16,12 @@ defmodule SetmyInfo.Jwt.ExpirationsTest do
     defp s(date), do: DateTime.to_iso8601(date)
 
     test "expired token cases 1", %{token: token} do
-        token = Jwt.put(token, expires_at: Data.now(-10))
+        # The clock is read once: a second reading may already be in the next second.
+        expires_at = Data.now(-10)
+        token = Jwt.put(token, expires_at: expires_at)
 
         assert parse(token) ==
-                 {:error, %ExpiredError{message: "The Token has expired on #{s(Data.now(-10))}."}}
+                 {:error, %ExpiredError{message: "The Token has expired on #{s(expires_at)}."}}
     end
 
     test "expired token cases 2", %{token: token} do
@@ -44,19 +46,20 @@ defmodule SetmyInfo.Jwt.ExpirationsTest do
     end
 
     test "in future token 1", %{token: token} do
-        token = Jwt.put(token, issued_at: Data.now(10), expires_at: Data.now(20))
+        issued_at = Data.now(10)
+        token = Jwt.put(token, issued_at: issued_at, expires_at: Data.now(20))
 
         assert parse(token) ==
-                 {:error,
-                  %ForbiddenError{message: "The Token can't be used before #{s(Data.now(10))}."}}
+                 {:error, %ForbiddenError{message: "The Token can't be used before #{s(issued_at)}."}}
     end
 
     test "in future token 2", %{token: token} do
-        token = Jwt.put(token, not_before: Data.now(10), expires_at: Data.now(20))
+        not_before = Data.now(10)
+        token = Jwt.put(token, not_before: not_before, expires_at: Data.now(20))
 
         assert parse(token) ==
                  {:error,
-                  %ForbiddenError{message: "The Token can't be used before #{s(Data.now(10))}."}}
+                  %ForbiddenError{message: "The Token can't be used before #{s(not_before)}."}}
     end
 
     test "in future token 3", %{token: token} do

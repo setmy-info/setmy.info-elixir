@@ -205,19 +205,21 @@ defmodule SetmyInfo.Commons.Config.Application do
 
     @doc """
     Replaces `${NAME}` placeholders with environment variable values before
-    the file is parsed. An unset variable leaves the placeholder untouched -
-    both older rows do the same, and it makes the miss visible in the parsed
-    configuration instead of turning into an empty string.
+    the file is parsed. A variable that is not set, or is blank, leaves the
+    placeholder untouched: the miss is visible in the parsed configuration
+    instead of turning into an empty string. A service on
+    `SetmyInfo.Boot.Configuration` does not start with one left.
     """
     @spec post_read_function(String.t()) :: String.t()
     def post_read_function(text) do
         text
         |> StringOperations.find_named_placeholders()
         |> Enum.reduce(text, fn placeholder, acc ->
-            case Variables.get_environment_variable(placeholder) do
-                nil -> acc
-                value -> StringOperations.replace_named_placeholder(acc, placeholder, value)
-            end
+            value = Variables.get_environment_variable(placeholder) || ""
+
+            if String.trim(value) == "",
+                do: acc,
+                else: StringOperations.replace_named_placeholder(acc, placeholder, value)
         end)
     end
 

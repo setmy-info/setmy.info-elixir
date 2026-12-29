@@ -40,21 +40,13 @@ config :junit_formatter,
     include_filename?: true,
     automatic_create_dir?: true
 
-# App list: keep in sync with config/config.exs (see the note there).
 # `mix test` starts every app in the test VM (unit tier, `mix test <file>`,
 # test.watch). Nothing there needs the endpoints, and binding the ports would
 # collide with the release daemons the integration and e2e tiers talk to
 # (those tiers run with --no-start anyway). The daemons themselves get
 # `serve: true` for their own app from config/runtime.exs, which runs later.
-apps = [
-    :demo_module_a,
-    :demo_module_b,
-    :demo_module_c,
-    :demo_module_d,
-    :example_service,
-    :bpmn_service
-]
+{apps, _binding} = Code.eval_file("apps.exs", __DIR__)
 
-for app <- apps do
+for app <- apps[:deployable] do
     config app, serve: false
 end

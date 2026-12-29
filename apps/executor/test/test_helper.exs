@@ -8,4 +8,5 @@ ExUnit.configure(formatters: [JUnitFormatter, ExUnit.CLIFormatter])
 
 unix_only = if match?({:win32, _}, :os.type()), do: [:unix], else: []
 
-ExUnit.start(exclude: [:integration, :e2e] ++ unix_only)
+# The log of a passing test stays out of the output, a failing one shows it.
+ExUnit.start(exclude: [:integration, :e2e] ++ unix_only, capture_log: true)

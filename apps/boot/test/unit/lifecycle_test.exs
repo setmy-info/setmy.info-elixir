@@ -9,8 +9,6 @@ defmodule SetmyInfo.Boot.LifecycleTest do
     alias SetmyInfo.Boot.Security.Principal
     alias SetmyInfo.Commons.Config.Application, as: ApplicationConfig
 
-    @moduletag :capture_log
-
     @app :boot_lifecycle_test
     @defaults :boot_lifecycle_defaults_test
 
@@ -56,6 +54,10 @@ defmodule SetmyInfo.Boot.LifecycleTest do
         start_supervised!({Lifecycle, otp_app: @app, participants: [Recorder, Broken]})
     end
 
+    # Ends a test that started the process: ExUnit itself would stop it only after
+    # the log capture of the test has ended, and the drain would be printed.
+    defp stop, do: stop_supervised!(Lifecycle)
+
     defp call(method, path, body \\ nil, roles \\ ["admin"]) do
         conn =
             method
@@ -94,6 +96,7 @@ defmodule SetmyInfo.Boot.LifecycleTest do
         assert Lifecycle.cancel_shutdown() == :ok
         assert_received :cancel_shutdown
         assert Lifecycle.phase() == :running
+        stop()
     end
 
     test "a failing participant does not stop the others" do
@@ -101,11 +104,12 @@ defmodule SetmyInfo.Boot.LifecycleTest do
         assert %{participants: %{"recorder" => %{busy: 1}, "broken" => %{}}} = Lifecycle.status()
         assert Lifecycle.prepare_shutdown() == :ok
         assert Lifecycle.cancel_shutdown() == :ok
+        stop()
     end
 
     test "a stop drains every participant, then nothing is accepted" do
         start()
-        stop_supervised!(Lifecycle)
+        stop()
 
         assert_received :prepare_shutdown
         assert_received {:drain, timeout} when timeout <= 1000
@@ -125,5 +129,6 @@ defmodule SetmyInfo.Boot.LifecycleTest do
         assert {404, _body} = call(:get, "/nothing")
         assert {403, _body} = call(:get, "/", nil, ["user"])
         assert Lifecycle.Plug.roles(@app) == ["admin"]
+        stop()
     end
 end

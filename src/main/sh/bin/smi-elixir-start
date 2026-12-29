@@ -2,25 +2,35 @@
 
 # Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
 
-# Starts one installed setmy.info-elixir app, compiled, and runs until stopped: what
-# setmy-info-elixir@<app>.service runs. Only that app opens its endpoint.
+# Starts one installed app, compiled, and runs until stopped: what the project's systemd unit
+# and its Docker image run. Only that app opens its endpoint.
+#
+# The SAME script in every setmy.info Elixir umbrella (umbrella.exs, `mix template.sync`); its
+# name says which project it starts: smi-<project>-start runs the apps of lib/<project>.
+# SMI_<PROJECT>_LIB_DIR and SMI_<PROJECT>_MODULES_DIR of the environment win over the defaults.
 
-. `smi-include elixir.sh`
+COMMAND=$(basename "$0")
+APP="${1:?Usage: ${COMMAND} <app>}"
 
-APP="${1:?Usage: smi-elixir-start <app>}"
+PROJECT="${COMMAND#smi-}"
+PROJECT="${PROJECT%-start}"
+VARIABLE="SMI_$(printf '%s' "${PROJECT}" | tr 'a-z-' 'A-Z_')"
+eval "LIB_DIR=\"\${${VARIABLE}_LIB_DIR:-}\""
+eval "MODULES_DIR=\"\${${VARIABLE}_MODULES_DIR:-}\""
+LIB_DIR="${LIB_DIR:-$(smi-lib-location)/${PROJECT}}"
 
 # The installed Elixir and Erlang first, so that this one runs and no older one on the PATH.
 PATH="/opt/elixir/bin:/opt/erlang/bin:${PATH}"
 # The compiled apps, modules/<app>/ebin, on the code path.
-ERL_LIBS="${SMI_ELIXIR_MODULES_DIR:-${SMI_ELIXIR_LIB_DIR}/modules}"
+ERL_LIBS="${MODULES_DIR:-${LIB_DIR}/modules}"
 export PATH ERL_LIBS
 
 # sys.config is the build's configuration; the -<app> <key> <value> flags override it.
 # Then config/runtime.exs, as a release would run it: the settings taken from the
 # environment at start (SETMY_INFO_HTTP_BIND, the prepared HTTPS block). The apps are
 # loaded first, so that loading them later does not put the sys.config values back.
-RUNTIME_CONFIG="${SMI_ELIXIR_LIB_DIR}/config/runtime.exs"
-exec elixir --erl-config "${SMI_ELIXIR_LIB_DIR}/config/sys.config" \
+RUNTIME_CONFIG="${LIB_DIR}/config/runtime.exs"
+exec elixir --erl-config "${LIB_DIR}/config/sys.config" \
     --erl "-${APP} serve true${SETMY_INFO_LOG_LEVEL:+ -logger level ${SETMY_INFO_LOG_LEVEL}}" \
     --no-halt -e "
         runtime = Config.Reader.read!(\"${RUNTIME_CONFIG}\", env: :live)

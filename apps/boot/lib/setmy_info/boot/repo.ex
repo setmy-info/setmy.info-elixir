@@ -35,7 +35,9 @@ defmodule SetmyInfo.Boot.Repo do
                     password: ""
 
     For SQLite only `adapter: sqlite3`, `database` (a file, its directory is
-    created) and `poolSize` count. Empty values are left out.
+    created) and `poolSize` count. PostgreSQL needs `hostname`, `database`,
+    `username` and `password`, and a migration `username` its own `password`:
+    without one of them the service does not start (`validate!/1`).
 
     ## Migrations
 
@@ -56,6 +58,13 @@ defmodule SetmyInfo.Boot.Repo do
 
     @datasource "smi.datasource"
     @migration_datasource "smi.migration.datasource"
+
+    @postgres_settings [
+        "smi.datasource.hostname",
+        "smi.datasource.database",
+        "smi.datasource.username",
+        "smi.datasource.password"
+    ]
 
     @options [
         {"hostname", :hostname},
@@ -99,7 +108,10 @@ defmodule SetmyInfo.Boot.Repo do
 
             @doc "Supervises the repository of the configured adapter."
             @spec child_spec(keyword()) :: Supervisor.child_spec()
-            def child_spec(opts), do: repo().child_spec(opts)
+            def child_spec(opts) do
+                :ok = unquote(__MODULE__).validate!(@otp_app)
+                repo().child_spec(opts)
+            end
 
             @doc """
             Runs the migrations under the migration credentials, see `SetmyInfo.Boot.Repo`:
@@ -189,6 +201,35 @@ defmodule SetmyInfo.Boot.Repo do
     def options(_section), do: []
 
     @doc """
+    Raises, naming them, when settings that PostgreSQL cannot do without are
+    missing in `app`'s configuration. SQLite needs no host and no user.
+    """
+    @spec validate!(atom()) :: :ok
+    def validate!(app) do
+        if Configuration.get(app, @datasource <> ".adapter") == "postgres",
+            do: require_settings!(app, @postgres_settings ++ migration_settings(app)),
+            else: :ok
+    end
+
+    # Without a user of their own the migrations run as the user of the datasource.
+    defp migration_settings(app) do
+        enabled? = Configuration.get(app, "smi.migration.enabled", true)
+
+        if enabled? and not blank?(Configuration.get(app, @migration_datasource <> ".username")),
+            do: [@migration_datasource <> ".password"],
+            else: []
+    end
+
+    defp require_settings!(app, settings) do
+        case Enum.filter(settings, &blank?(Configuration.get(app, &1))) do
+            [] -> :ok
+            missing -> raise ArgumentError, "#{app}: PostgreSQL needs #{Enum.join(missing, ", ")}"
+        end
+    end
+
+    defp blank?(value), do: value |> to_string() |> String.trim() == ""
+
+    @doc """
     `:ok` when `repo` answers `SELECT 1`, `:error` when it fails, is not
     started or does not answer in 5 seconds.
     """
@@ -217,6 +258,8 @@ defmodule SetmyInfo.Boot.Repo do
     """
     @spec migrate!(module(), atom(), [Path.t()]) :: [integer()]
     def migrate!(repo, app, extra_paths \\ []) do
+        :ok = validate!(app)
+
         if Configuration.get(app, "smi.migration.enabled", true) do
             {:ok, pid} = repo.start_link(name: nil, datasource_sections: [@migration_datasource])
             paths = [Application.app_dir(app, "priv/repo/migrations") | extra_paths]

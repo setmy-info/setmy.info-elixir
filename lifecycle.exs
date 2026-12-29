@@ -1,6 +1,6 @@
 # The PROJECT-SPECIFIC side of the test lifecycle.
 #
-# mix.exs defines the generic phases, the shape of Maven failsafe's
+# umbrella.exs defines the generic phases, the shape of Maven failsafe's
 #
 #     pre-integration-test -> integration-test -> post-integration-test
 #     pre-e2e-test         -> e2e-test         -> post-e2e-test
@@ -20,7 +20,7 @@
 #
 # In this project the running instances the integration and e2e tiers talk to
 # are OTP release daemons, so the steps are `server.start` / `server.stop`
-# (both defined in mix.exs). A project using this umbrella as its template
+# (both defined in umbrella.exs). A project using this umbrella as its template
 # adds what its own tiers need next to them: a database, a message broker, a
 # mock of a third-party API, seeding test data, ...
 defmodule SetmyInfo.Elixir.Lifecycle do

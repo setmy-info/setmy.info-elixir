@@ -69,7 +69,7 @@ defmodule SetmyInfo.BpmnService.Api do
                     end
 
                 {true, _body} ->
-                    error(conn, "the body must be {\"xml\": \"<the BPMN XML>\"}")
+                    error(conn, ~s(the body must be {"xml": "<the BPMN XML>"}))
             end
         end)
     end
@@ -90,7 +90,7 @@ defmodule SetmyInfo.BpmnService.Api do
                     answer(conn, Bpmn.start(actor, key, business_key, variables), &Instance.to_view/1, 201)
 
                 _no_key ->
-                    error(conn, "the body must name the definition: {\"key\": \"...\"}")
+                    error(conn, ~s(the body must name the definition: {"key": "..."}))
             end
         end)
     end

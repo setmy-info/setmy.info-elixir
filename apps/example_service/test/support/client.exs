@@ -7,6 +7,15 @@ defmodule SetmyInfo.ExampleService.Client do
 
     alias SetmyInfo.Boot.Security.Jwt
 
+    @doc """
+    `prefix` with a random suffix. Not `System.unique_integer/1`: that is unique
+    in one VM only and gives the same values again in the next run, while the
+    rows of the release's database stay from run to run.
+    """
+    @spec unique(String.t()) :: String.t()
+    def unique(prefix),
+        do: "#{prefix}-#{Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)}"
+
     @doc "A token for `tenant` with `roles`, valid for a minute; `tenant: nil` leaves the claim out."
     @spec token(binary(), [String.t()], String.t() | nil) :: String.t()
     def token(secret, roles, tenant) do
