@@ -18,8 +18,7 @@ defmodule SetmyInfo.ExampleService.ServiceTest do
     @secret "integration-test-secret-0123456789"
 
     setup_all do
-        database =
-            Path.join(System.tmp_dir!(), "example_service-#{System.unique_integer([:positive])}.db")
+        database = Path.join(System.tmp_dir!(), Client.unique("example_service") <> ".db")
 
         overrides = %{
             "SMI_SERVER_PORT" => Integer.to_string(@port),

@@ -3,7 +3,9 @@
 %global lib       %{smi}/lib/elixir
 %global unit      setmy-info-elixir@.service
 # The apps this environment serves, one setmy-info-elixir@<app>.service each.
-%global services  demo_module_a demo_module_b demo_module_c demo_module_d
+%global services  example_service
+# The apps of earlier packages, stopped and disabled by an upgrade.
+%global removed   demo_module_a demo_module_b demo_module_c demo_module_d
 
 # The apps are compiled by rpm/Makefile with mix, before rpmbuild; packaged as they are.
 %global debug_package %{nil}
@@ -33,12 +35,15 @@ user microservice of setmy-info-scripts.
   /opt/setmy.info/lib/elixir/modules/<app>/{ebin,priv}   the apps and their libraries
   /opt/setmy.info/lib/elixir/config                      their configuration
   /opt/setmy.info/bin/smi-elixir-start                   starts an app (the service)
-  /opt/setmy.info/bin/smi-demo-module-a                  a CLI tool
+  /opt/setmy.info/bin/smi-example-service                a CLI tool
   /opt/setmy.info/etc/elixir/elixir.env                  every machine
   /opt/setmy.info/etc/elixir/machine.env                 this environment: machine-test.env
   /opt/setmy.info/etc/systemd/system/%{unit}  one service per app
 
 Every install enables and restarts setmy-info-elixir@<app> for %{services}.
+A service without its settings fails at start, on purpose: they are made by hand in
+/opt/setmy.info/etc/elixir/<app>.env (database, JWT secret; see application-live.yaml
+and application-test.yaml).
 /opt/setmy.info/etc/elixir/local.env, made by hand, overrides both env files.
 
 The LIVE machines take setmy-info-elixir instead; the two conflict.
@@ -54,7 +59,7 @@ install -d %{buildroot}%{lib} %{buildroot}%{smi}/bin %{buildroot}%{smi}/etc/elix
     %{buildroot}/var/opt/setmy.info/elixir/tmp
 cp -a modules config %{buildroot}%{lib}/
 install -m 0644 LICENSE %{buildroot}%{lib}/
-install -m 0755 src/main/sh/bin/smi-elixir-start src/main/sh/bin/smi-demo-module-a %{buildroot}%{smi}/bin/
+install -m 0755 src/main/sh/bin/smi-elixir-start src/main/sh/bin/smi-example-service %{buildroot}%{smi}/bin/
 install -m 0644 src/main/sh/etc/elixir/elixir.env %{buildroot}%{smi}/etc/elixir/
 install -m 0644 src/main/sh/etc/elixir/machine-test.env %{buildroot}%{smi}/etc/elixir/machine.env
 install -m 0644 src/main/sh/etc/systemd/system/%{unit} %{buildroot}%{smi}/etc/systemd/system/
@@ -62,6 +67,10 @@ ln -s %{smi}/etc/systemd/system/%{unit} %{buildroot}%{_sysconfdir}/systemd/syste
 
 %post
 systemctl daemon-reload || :
+for app in %{removed}; do
+    systemctl disable --now setmy-info-elixir@$app >/dev/null 2>&1 || :
+    systemctl reset-failed setmy-info-elixir@$app >/dev/null 2>&1 || :
+done
 for app in %{services}; do
     systemctl enable setmy-info-elixir@$app || :
     systemctl restart setmy-info-elixir@$app || :
@@ -82,7 +91,7 @@ systemctl daemon-reload || :
 %{lib}/config
 %{lib}/LICENSE
 %{smi}/bin/smi-elixir-start
-%{smi}/bin/smi-demo-module-a
+%{smi}/bin/smi-example-service
 %config(noreplace) %{smi}/etc/elixir/elixir.env
 %config(noreplace) %{smi}/etc/elixir/machine.env
 %{smi}/etc/systemd/system/%{unit}
@@ -91,5 +100,10 @@ systemctl daemon-reload || :
 %dir %attr(0750,microservice,microservice) /var/opt/setmy.info/elixir/tmp
 
 %changelog
+* Tue Dec 29 2026 Imre Tabur <imre.tabur@mail.ee> - 1.13.0-1
+- The demo modules are gone: an upgrade stops and disables their services
+- example_service is the service and smi-example-service the CLI tool; the service fails at
+  start until its settings are in /opt/setmy.info/etc/elixir/example_service.env
+
 * Wed Nov 11 2026 Imre Tabur <imre.tabur@mail.ee> - 0.1.0-1
 - First package: the compiled apps, their service template and a CLI tool

@@ -6,7 +6,7 @@ defmodule Cryptography.MixProject do
             # Not `:crypto`: that is Erlang/OTP's own application, and two
             # applications with one name cannot be loaded into one VM.
             app: :cryptography,
-            version: "1.12.0",
+            version: "1.13.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
@@ -63,9 +63,20 @@ defmodule Cryptography.MixProject do
     # sibling's source is used, so nothing has to be on Hex first. 1.7: the
     # first commons with hex_to_binary/1 and base64_to_binary/1 (Signing).
     defp sibling(app, hex_package) do
-        if System.get_env("HEX_BUILD") not in [nil, ""],
-            do: {app, "~> 1.7", in_umbrella: true, hex: hex_package},
-            else: {app, "~> 1.7", in_umbrella: true}
+        hex_build? = System.get_env("HEX_BUILD") not in [nil, ""]
+        packaging? = List.first(System.argv()) in ["hex.build", "hex.publish"]
+
+        cond do
+            hex_build? ->
+                {app, "~> 1.7", in_umbrella: true, hex: hex_package}
+
+            # No project yet: this app itself is packaged, it is not loaded as a dependency.
+            packaging? and Mix.Project.get() == nil ->
+                Mix.raise("Set HEX_BUILD=1, see \"Why HEX_BUILD\" in the umbrella README")
+
+            true ->
+                {app, "~> 1.7", in_umbrella: true}
+        end
     end
 
     def application do

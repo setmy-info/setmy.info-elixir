@@ -4,7 +4,7 @@ defmodule Jwt.MixProject do
     def project do
         [
             app: :jwt,
-            version: "1.12.0",
+            version: "1.13.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
@@ -53,9 +53,20 @@ defmodule Jwt.MixProject do
     # An umbrella sibling: `:hex` only while a package is built (HEX_BUILD, set
     # by `mix package`), see "Why HEX_BUILD" in the umbrella README.
     defp sibling(app, hex_package, requirement) do
-        if System.get_env("HEX_BUILD") not in [nil, ""],
-            do: {app, requirement, in_umbrella: true, hex: hex_package},
-            else: {app, requirement, in_umbrella: true}
+        hex_build? = System.get_env("HEX_BUILD") not in [nil, ""]
+        packaging? = List.first(System.argv()) in ["hex.build", "hex.publish"]
+
+        cond do
+            hex_build? ->
+                {app, requirement, in_umbrella: true, hex: hex_package}
+
+            # No project yet: this app itself is packaged, it is not loaded as a dependency.
+            packaging? and Mix.Project.get() == nil ->
+                Mix.raise("Set HEX_BUILD=1, see \"Why HEX_BUILD\" in the umbrella README")
+
+            true ->
+                {app, requirement, in_umbrella: true}
+        end
     end
 
     def application do

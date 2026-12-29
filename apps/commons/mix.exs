@@ -4,7 +4,7 @@ defmodule Commons.MixProject do
     def project do
         [
             app: :commons,
-            version: "1.12.0",
+            version: "1.13.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
@@ -40,8 +40,14 @@ defmodule Commons.MixProject do
     end
 
     # yaml_elixir is a real runtime dependency: parsing application.yaml is this
-    # library's whole job. sobelow is declared per app for the reason every other
-    # app declares it - see demo_module_a's mix.exs comment.
+    # library's whole job.
+    #
+    # sobelow and sbom are declared per app rather than at the umbrella root:
+    # sobelow refuses to run against an umbrella root ("each application should
+    # be scanned separately") and an SBOM is per artifact, so both always run
+    # with a single app as the current project - and a task's binary only
+    # resolves against that project's own deps. junit_formatter likewise: each
+    # app's test_helper.exs names JUnitFormatter, also in `cd apps/<name> && mix test`.
     defp deps do
         [
             # The umbrella's 4-space `mix format` plugin (apps/formatter): a build

@@ -1,5 +1,5 @@
 # One installed setmy.info-elixir app per instance: the instance name is the app,
-# setmy-info-elixir@demo_module_a.service and so on. Installed in
+# setmy-info-elixir@example_service.service and so on. Installed in
 # /opt/setmy.info/etc/systemd/system, linked from /etc/systemd/system.
 
 [Unit]
@@ -31,7 +31,7 @@ ProtectSystem=strict
 ReadWritePaths=/var/opt/setmy.info/elixir
 ProtectHome=true
 # More sandboxing (ADR-0046: OS sandboxing when exposed directly). The endpoints use
-# unprivileged ports (48101...), so the service needs no capability at all.
+# unprivileged ports (8141...), so the service needs no capability at all.
 CapabilityBoundingSet=
 AmbientCapabilities=
 PrivateDevices=true

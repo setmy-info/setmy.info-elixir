@@ -10,9 +10,9 @@ defmodule SetmyInfo.ExampleService.Application do
          `smi.server.port`.
 
     Nothing starts where serving is off - in the test VM (`config/test.exs`)
-    and in another app's release (`config/runtime.exs`) - the same switch the
-    demo apps use. The integration and e2e tiers run against this app's own
-    release, started by the tiers' pre step (the umbrella's lifecycle.exs).
+    and in another app's release (`config/runtime.exs`). The
+    integration and e2e tiers run against this app's own release, started by the
+    tiers' pre step (the umbrella's lifecycle.exs).
     """
 
     use Application

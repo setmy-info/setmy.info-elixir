@@ -13,20 +13,14 @@ if config_env() in [:live, :prelive] do
     config :logger, level: log_level
 end
 
-# Inside an OTP release only the release's OWN app serves HTTP. demo_module_c's
-# release, say, also starts demo_module_a and demo_module_b (it depends on
-# them, and Mix will not let a :permanent app's deps be merely loaded), but
-# there they are libraries, and a second copy of demo_module_a's endpoint next
-# to demo_module_a's own release fails with :eaddrinuse. Under Mix RELEASE_NAME
-# is unset: every app serves in dev (`iex -S mix`), none under `mix test`
-# (config/test.exs).
+# Inside an OTP release only the release's OWN app serves HTTP. A service that
+# depends on another one also starts it (Mix will not let a :permanent app's deps be
+# merely loaded), but there it is a library, and a second copy of its endpoint next to
+# its own release fails with :eaddrinuse. Under Mix RELEASE_NAME is unset: every app
+# serves in dev (`iex -S mix`), none under `mix test` (config/test.exs).
 # App list: keep in sync with config/config.exs (see the note there).
 if release = System.get_env("RELEASE_NAME") do
     apps = [
-        :demo_module_a,
-        :demo_module_b,
-        :demo_module_c,
-        :demo_module_d,
         :example_service,
         :bpmn_service
     ]
@@ -52,10 +46,6 @@ end
 # and in releases this file runs by itself; the installed apps run it from
 # smi-elixir-start. Defaults are in config/config.exs.
 endpoint_apps = [
-    :demo_module_a,
-    :demo_module_b,
-    :demo_module_c,
-    :demo_module_d,
     :example_service,
     :bpmn_service
 ]

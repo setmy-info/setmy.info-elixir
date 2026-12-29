@@ -21,6 +21,9 @@ defmodule SetmyInfo.Bpmn.EngineTest do
     """
 
     setup do
+        # Not started by Mix where the tiers run together (`--no-start`: test.all, coverage).
+        {:ok, _apps} = Application.ensure_all_started(:rodar)
+
         # Rodar's own in-memory adapter instead of the engine's PostgreSQL store.
         previous = Application.get_env(:rodar, :persistence)
         Application.put_env(:rodar, :persistence, adapter: ETS, auto_dehydrate: false)

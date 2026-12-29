@@ -47,10 +47,6 @@ config :junit_formatter,
 # (those tiers run with --no-start anyway). The daemons themselves get
 # `serve: true` for their own app from config/runtime.exs, which runs later.
 apps = [
-    :demo_module_a,
-    :demo_module_b,
-    :demo_module_c,
-    :demo_module_d,
     :example_service,
     :bpmn_service
 ]

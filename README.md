@@ -9,51 +9,53 @@ the ones any Elixir developer already knows.
 
 Built from real org precedent: `elixir-start-project/PoC/second` (a full calculator service) and
 `elixir-start-project/PoC/first` (an umbrella project built around a dynamic module-loading engine, the ancestor of the
-published `elixir-module-loader` hex package) both validate the tooling choices below in this same org. The demo scope
-is deliberately small — pure-function modules plus one HTTP endpoint per app — not PoC/second's full REST/GraphQL/Ecto
-surface.
+published `elixir-module-loader` hex package) both validate the tooling choices below in this same org.
 
 ## Apps
 
 An umbrella project (`apps_path: "apps"`), not a flat single-app repo. In-umbrella deps link automatically, so there is
 no workspace-linking problem to solve the way npm/`pip` had to.
 
-- `commons` (Hex `setmy_info_commons`) — **not a demo app**: the real, reusable library of this repo, Spring Boot style
+- `commons` (Hex `setmy_info_commons`) — the real, reusable library of this repo, Spring Boot style
   layered application configuration. The Elixir row of `clj-commons` and `python-commons` (see "Application
   configuration" below). A library: no supervision tree, no port. Also the HTTP edge helpers every service uses
   (`SetmyInfo.Commons.Web.*`, see "HTTP edge" below), with `plug` as an optional dependency.
-- `executor` (Hex `setmy_info_executor`) — **not a demo app**: runs external commands. The Elixir row of `java-exec`
+- `executor` (Hex `setmy_info_executor`) — runs external commands. The Elixir row of `java-exec`
   (see "Running external commands" below). A library with no dependencies beyond the standard library.
-- `cryptography` (Hex `setmy_info_cryptography`) — **not a demo app**: key hierarchy helpers, secure random bytes and
+- `cryptography` (Hex `setmy_info_cryptography`) — key hierarchy helpers, secure random bytes and
   `USER_KEK` derivation with Argon2id (see "Key hierarchy" below). Not named `crypto`: that is OTP's own application.
-- `jwt` (Hex `setmy_info_jwt`) — **not a demo app**: JWT models, the Elixir row of
+- `jwt` (Hex `setmy_info_jwt`) — JWT models, the Elixir row of
   `java-jwt-models` (see "JWT models" below). Signatures from `cryptography` (`SetmyInfo.Cryptography.Jws`).
-- `boot` (Hex `setmy_info_boot`) — **not a demo app**: the Spring Boot style starter of services (see
+- `boot` (Hex `setmy_info_boot`) — the Spring Boot style starter of services (see
   "Services" below). A library: no supervision tree, no port.
-- `example_service` — **not a demo app**: a full stack REST and GraphQL service on `boot`, and the template of new
+- `example_service` — a full stack REST and GraphQL service on `boot`, and the template of new
   services (see "Services" below). Port `8141` (`smi.server.port`), in the Erlang/Elixir block 8140–8149 of hosts-ports.
-- `bpmn` (Hex `setmy_info_bpmn`) — **not a demo app**: a BPMN engine on Rodar, per tenant, persisted in PostgreSQL:
+- `bpmn` (Hex `setmy_info_bpmn`) — a BPMN engine on Rodar, per tenant, persisted in PostgreSQL:
   instances, steps, variables, user tasks, Elixir and CLI workers, a drained stop ([
   `apps/bpmn/README.md`](apps/bpmn/README.md)).
-- `bpmn_starter` (Hex `setmy_info_bpmn_starter`) — **not a demo app**: the Spring Boot style starter of `bpmn` for a
+- `bpmn_starter` (Hex `setmy_info_bpmn_starter`) — the Spring Boot style starter of `bpmn` for a
   service on `boot`: its tables, its YAML, its processes and its part in the shutdown ([
   `apps/bpmn_starter/README.md`](apps/bpmn_starter/README.md)).
-- `bpmn_service` — **not a demo app**: the REST API and the pages (tasklist, processes, administration) of `bpmn`,
+- `bpmn_service` — the REST API and the pages (tasklist, processes, administration) of `bpmn`,
   PostgreSQL only. Port `8143` ([`apps/bpmn_service/README.md`](apps/bpmn_service/README.md)).
-- `demo_module_a` (Hex `setmy_info_demo_module_a`) — base app, depends only on `commons`
-- `demo_module_b` (Hex `setmy_info_demo_module_b`) — the typed worked example: full `@spec` coverage
-- `demo_module_c` (Hex `setmy_info_demo_module_c`) — depends on `a` and `b`; typed and untyped code side by side
-- `demo_module_d` (Hex `setmy_info_demo_module_d`) — depends on `c`, the deepest node in the demo graph
 
-The demo apps are about to be removed; what still holds them and what to move first:
-[`docs/demo-modules-removal.md`](docs/demo-modules-removal.md).
+The apps depend on each other as umbrella siblings, so everything is built and run from this checkout, with nothing
+pushed to Hex first; the same dependencies become ordinary Hex requirements in the packages (see "Why `HEX_BUILD`"):
 
-Each demo app is a real OTP application: its `mod:` callback starts a supervision tree with one `Plug.Cowboy` endpoint
-serving that app's `priv/web/index.html` on its own port (`48101`/`48111`/`48121`/`48131` for a/b/c/d, set in
-`config/config.exs`). Anything that starts the application gets the endpoint — `iex -S mix`, `mix run --no-halt`, or the
-release — except the test VM, where `config/test.exs` turns serving off. In the integration and e2e tiers the test VM
-runs with `--no-start` anyway, and the HTTP requests go to the release daemons brought up by the pre steps of
-`lifecycle.exs` (see "Tests").
+```
+bpmn_service    → bpmn_starter, bpmn, boot, commons
+bpmn_starter    → bpmn, boot
+bpmn            → executor
+example_service → boot, commons
+boot            → cryptography, commons
+jwt             → cryptography, commons
+cryptography    → commons
+```
+
+A service is an OTP application: its `mod:` callback starts a supervision tree with its `Plug.Cowboy` endpoint. Anything
+that starts the application gets the endpoint — `iex -S mix`, `mix run --no-halt`, or the release — except the test VM,
+where `config/test.exs` turns serving off. In the integration and e2e tiers the test VM runs with `--no-start` anyway,
+and the HTTP requests go to the release daemons brought up by the pre steps of `lifecycle.exs` (see "Tests").
 
 ## HTTP edge (ADR-0046)
 
@@ -62,7 +64,7 @@ every pipeline starts with `SetmyInfo.Commons.Web.SecurityHeaders`. Nothing abou
 
 | Setting                             | Where                                                              | Now                                                                     |
 |-------------------------------------|--------------------------------------------------------------------|-------------------------------------------------------------------------|
-| port                                | `config/config.exs`                                                | 48101 / 48111 / 48121 / 48131                                           |
+| port                                | `smi.server.port` of the service's `application.yaml`              | 8141 / 8143                                                             |
 | bind address                        | `config/config.exs`, `SETMY_INFO_HTTP_BIND` (`config/runtime.exs`) | `127.0.0.1`                                                             |
 | timeouts, connection limit          | `config/config.exs` (`protocol_options`, `max_connections`)        | idle 30 s, request 10 s, 100 requests per connection, 1024 connections  |
 | HTTPS (TLS 1.3/1.2, strong ciphers) | `config/runtime.exs`, prepared and commented out                   | off: plain HTTP                                                         |
@@ -82,11 +84,10 @@ integration and e2e tiers use `http://`, so keep the certificate variables unset
 `config/runtime.exs` runs in all three ways an app starts: under Mix, in an OTP release, and installed, where
 `smi-elixir-start` reads it before it starts the app.
 
-**Rules for the first REST endpoint** (ADR-0046):
+**Rules for REST endpoints** (ADR-0046), as `example_service`'s router follows them:
 
 - Route with `Plug.Router`, not Phoenix.
-- Parse bodies only with `Plug.Parsers` and an explicit `:length` limit, before any route that reads a body. The line is
-  prepared, commented out, in each demo `web.ex`:
+- Parse bodies only with `Plug.Parsers` and an explicit `:length` limit, before any route that reads a body:
   `plug(Plug.Parsers, parsers: [:json], json_decoder: JSON, length: 1_000_000)`.
 - Never create atoms from request data (no `String.to_atom/1`, no `keys: :atoms`).
 - Keep `SecurityHeaders` first in the pipeline, so that error responses carry the headers too.
@@ -113,7 +114,7 @@ mix reports
 mix test.e2e
 mix package
 mix format                # reformat in place - run before every commit
-iex -S mix                # all four endpoints up; http://127.0.0.1:48101/
+iex -S mix                # the services up; example_service: http://127.0.0.1:8141/
 
 # Upgrading dependencies
 mix deps.outdated         # current vs latest of every dependency (mix hex.outdated --all); exits 1 if any is outdated
@@ -587,16 +588,16 @@ and, optionally, a `:line` suffix for one test:
 
 ```sh
 mix test                                                        # unit tier, every app
-mix test apps/demo_module_c/test/unit/demo_probe_test.exs       # unit tier, one file
+mix test apps/example_service/test/unit/cli_test.exs            # unit tier, one file
 mix test <file>:<line>                                          # one test, by its first line number
 
 mix pre-integration-test                                        # integration tier needs the instances up
 mix test --only integration --no-start                          # every app
-mix test apps/demo_module_c/test/integration/demo_module_c_test.exs --only integration --no-start
+mix test apps/example_service/test/integration/service_test.exs --only integration --no-start
 mix post-integration-test
 
 mix pre-e2e-test                                                # e2e: the same shape
-mix test apps/demo_module_c/test/e2e/demo_probe_e2e_test.exs --only e2e --no-start
+mix test apps/example_service/test/e2e/server_test.exs --only e2e --no-start
 mix post-e2e-test
 ```
 
@@ -636,11 +637,10 @@ mix post-e2e-test
 `mix test.integration` / `mix test.e2e` / `mix test.all` / `mix coverage` are the bracketed tiers; when one run covers
 both tiers, a step shared by their pre (or post) phases runs once.
 
-Inside a release only the release's own app opens its endpoint: `demo_module_c`'s release also starts `a` and `b`
-(Mix will not let a `:permanent` app's dependencies be merely loaded), but there they are libraries, and a second copy
-of `a`'s endpoint next to `a`'s own release would fail with `:eaddrinuse`. `config/runtime.exs` switches
-`serve: false` for every app except `RELEASE_NAME`; under Mix every app serves, except in the test VM
-(`config/test.exs`).
+Inside a release only the release's own app opens its endpoint: a service that depends on another service also starts
+it (Mix will not let a `:permanent` app's dependencies be merely loaded), but there it is a library, and a second copy
+of its endpoint next to its own release would fail with `:eaddrinuse`. `config/runtime.exs` switches `serve: false` for
+every app except `RELEASE_NAME`; under Mix every app serves, except in the test VM (`config/test.exs`).
 
 Every run also writes **JUnit XML**, one file per app *per tier*, to `reports/junit/` (`junit_formatter`, wired in each
 app's `test_helper.exs`, directory pinned in `config/test.exs`) — what Jenkins' `junit` step reads. Every `mix test`
@@ -658,16 +658,11 @@ overrides it, and a bare `mix test` writes `<app>-test-junit-report.xml`.
 
 The three tiers mean three different things, and no test is written twice to fill them:
 
-- `test/unit/` — one module's own logic, in process, nothing started: no files, no environment, no network. Where a
-  module composes umbrella siblings (`c` on `a` and `b`, `d` on `c`), this tier asserts only what the module itself
-  contributes — its own prefix, its own `foo/0`, the shape of its descriptor — and deliberately says nothing about the
-  siblings' content. That keeps the tier honest without a mocking library.
-- `test/integration/` — parts wired together. For the demo apps that is the real supervision tree opening a real
-  socket (`endpoint_serving_test.exs`, each on a port of its own so the release daemons are untouched), plus, for `c`
-  and `d`, composition with the *real* siblings — the assertions the unit tier left out. For `commons` it is the
-  layers one at a time against real config files and a real process environment. For `formatter` it is the plugin
-  driven through `Mix.Tasks.Format` over files on disk.
-- `test/e2e/` — the whole thing from outside, as it ships. For each demo app that is real HTTP (`:httpc`) against its
+- `test/unit/` — one module's own logic, in process, nothing started: no files, no environment, no network.
+- `test/integration/` — parts wired together. For `example_service` that is its REST and GraphQL API down to the
+  database. For `commons` it is the layers one at a time against real config files and a real process environment. For
+  `formatter` it is the plugin driven through `Mix.Tasks.Format` over files on disk.
+- `test/e2e/` — the whole thing from outside, as it ships. For `example_service` that is real HTTP (`:httpc`) against its
   own **OTP release daemon**. For `formatter` it is `mix format` as a real OS process, which is the only tier that can
   catch a plugin that fails to load. For `commons` it is the library driven as a real application would.
 
@@ -733,7 +728,7 @@ Notes on the two that are not simply the stock invocation:
   current directory, and per-app runs happen inside `apps/<name>/`). Each app declares
   `test_coverage: [tool: ExCoveralls]` itself — without it, `mix test --cover` silently falls back to Mix's built-in
   cover tool for that app.
-- **`coveralls.json` `skip_files`** leaves out what the tiers cannot run: the demo apps' endpoints, and the BPMN modules
+- **`coveralls.json` `skip_files`** leaves out what the tiers cannot run: the BPMN modules
   that need PostgreSQL (the engine's stores and runtime, the `bpmn` facade, `bpmn_service`'s router, API and
   application), because the tiers run on SQLite. Everything else of `bpmn`, `bpmn_starter` and `bpmn_service` is
   unit tested: the model, the Rodar engine in memory, the workers, the CLI worker with real commands, the starter's
@@ -746,8 +741,7 @@ in `mix.exs` for `mix hex.audit` (Hex's own advisory database is broader, so it 
 ## Publishing — one package per app
 
 Every app can be packaged for Hex, but only the libraries `boot`, `commons`, `cryptography`, `executor`, `formatter`
-and `jwt` are published; the demo apps
-are packaged to test the build and never published. From the umbrella root:
+and `jwt` are published; the services are packaged to test the build and never published. From the umbrella root:
 
 ```sh
 mix package            # build every app's tarball - inspect them first
@@ -759,14 +753,14 @@ Both set `HEX_BUILD` for their own subprocesses only (see below) and use `mix he
 directory cannot see it. To work on one app instead, set the variable yourself:
 
 ```sh
-cd apps/demo_module_a
+cd apps/boot
 HEX_BUILD=1 mix hex.build
 HEX_BUILD=1 mix hex.publish package
 ```
 
 ### Why `HEX_BUILD`
 
-`demo_module_c` and `demo_module_d` depend on umbrella siblings. Hex refuses to package a dependency that carries any
+Most apps depend on umbrella siblings (the tree in "Apps"). Hex refuses to package a dependency that carries any
 SCM key (`:git`, `:github`, `:path`, `:in_umbrella`) unless it also carries `:hex` naming the published package —
 without it, `mix hex.build` stops with *"Dependencies excluded from the package (only Hex packages can be
 dependencies)"*.
@@ -774,7 +768,8 @@ dependencies)"*.
 That `:hex` option cannot simply be left on permanently: it makes Hex resolve the sibling's **own** dependencies from
 the registry instead of from its `mix.exs`, so `mix compile` run from inside a dependent app's directory then fails to
 compile the sibling. So the option is added only when `HEX_BUILD` is set — see the `sibling/2` helper in
-`apps/demo_module_c/mix.exs`. Day-to-day development never sets it.
+`apps/boot/mix.exs`, which also stops `mix hex.build` with a hint when the variable is missing. Day-to-day development
+never sets it.
 
 This is also why `HEX_BUILD` is **not** a CI-wide environment variable: anything that compiles with it set breaks, so
 a pipeline that exported it globally would fail on its own `mix compile`. `mix package` and `mix package.publish` set
@@ -783,11 +778,11 @@ tasks that actually need it.
 
 ## Deploying — one release per app
 
-Each demo app has its own OTP release:
+Each service has its own OTP release:
 
 ```sh
-MIX_ENV=live mix release demo_module_a
-_build/live/rel/demo_module_a/bin/demo_module_a start
+MIX_ENV=live mix release example_service
+_build/live/rel/example_service/bin/example_service start
 ```
 
 `mix release.all` builds every one of them for the current `MIX_ENV` (`mix release` requires a name when more than one
@@ -832,7 +827,6 @@ smi-docker-prepare
 smi-docker-build                         # setmyinfo/setmy-info-elixir:<version> and :latest
 smi-docker-push
 docker run --rm -p 8141:8141 -e SMI_PROFILES=local setmyinfo/setmy-info-elixir:latest
-docker run --rm -p 48101:48101 -e SMI_NAME=demo_module_a setmyinfo/setmy-info-elixir:latest
 docker compose -f src/main/docker/docker-compose.yaml up -d
 docker compose -f src/main/docker/docker-compose.yaml logs -f example-service
 docker compose -f src/main/docker/docker-compose.yaml down
@@ -951,10 +945,11 @@ build's `sys.config` (`config.exs` + `live.exs`, written by `rpm/Makefile`). A s
 /opt/setmy.info/lib/elixir/config/sys.config                    the umbrella's configuration
 /opt/setmy.info/lib/elixir/config/runtime.exs                   settings from the environment, read at start
 /opt/setmy.info/bin/smi-elixir-start                            starts an app: the service's ExecStart
-/opt/setmy.info/bin/smi-demo-module-a                           example CLI tool
+/opt/setmy.info/bin/smi-example-service                         example CLI tool
 /opt/setmy.info/etc/elixir/elixir.env                           every machine
 /opt/setmy.info/etc/elixir/machine.env                          the environment
 /opt/setmy.info/etc/elixir/local.env                            this machine, by hand, in no package
+/opt/setmy.info/etc/elixir/<app>.env                            the settings of one app, by hand, in no package
 /opt/setmy.info/etc/systemd/system/setmy-info-elixir@.service   linked from /etc/systemd/system
 /var/opt/setmy.info/elixir                                      working directory
 ```
@@ -965,9 +960,12 @@ build's `sys.config` (`config.exs` + `live.exs`, written by `rpm/Makefile`). A s
   systemd loads the env files. The unit is sandboxed (no capabilities, read-only system, restricted
   address families and system calls); `MemoryDenyWriteExecute` is left out because the BEAM JIT needs it. `%post`
   enables and restarts the apps in
-  `%global services` of the spec.
+  `%global services` of the spec, `example_service`. A missing setting fails the start, on purpose: put the database
+  and JWT secret, the variables of `application-test.yaml` / `application-live.yaml`, into
+  `/opt/setmy.info/etc/elixir/<app>.env`. It also stops and
+  disables the services of `%global removed`, the apps of earlier packages.
 - **CLI tools**: a module with `main/1` returning the exit status, plus a copy of
-  `src/main/sh/bin/smi-demo-module-a` naming it, listed in `%install` and `%files` of both specs.
+  `src/main/sh/bin/smi-example-service` naming it, listed in `%install` and `%files` of both specs.
 
 ```sh
 make                 # mix compile + rpmbuild of both specs, output in ~/rpmbuild/RPMS/<arch> (x86_64, ...)
@@ -975,12 +973,12 @@ make deploy-test TEST_HOSTS='one.example.com two.example.com:2222'   # smi-deplo
 make deploy-live LIVE_HOSTS='live.example.com'                         # the same to LIVE
 ```
 
-The version is `@version` in the root `mix.exs` (the RPM version) together with the `version:` of every library
+The version is `@version` in the root `mix.exs` (the RPM version) together with the `version:` of every
 app (its Hex package version); all of them are bumped at once, like in the other SMI projects, with
-`smi-new-version <new-version>` (or `git new-version <new-version>` for a git flow feature with the
-commit), both from the installed setmy-info-scripts; the project's `.new-version` includes
-`src/main/sh/build/.new-version`, which says what changes. The demo modules (`apps/demo_module_*`) are not
-published and keep their own version. Hex accepts a version only once, so a master build
+`smi-new-version "$(smi-next-version minor)"` (`major`, `minor` or `patch`), or `git next-version minor` for a
+git flow feature with the commit and push; `smi-current-version` prints the version. All are from the installed
+setmy-info-scripts; the project's `.new-version` includes `src/main/sh/build/.new-version`, which says where the
+version is read from and what changes. Hex accepts a version only once, so a master build
 that publishes without a new version fails in `mix package.publish`. The `%changelog` entries of the specs are
 written by hand. The RPM release is `RELEASE` (Jenkins:
 `SMI_RPM_RELEASE=$BUILD_NUMBER`). No machine is named in this repository: the hosts are `TEST_HOSTS` /

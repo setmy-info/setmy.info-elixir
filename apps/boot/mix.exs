@@ -4,7 +4,7 @@ defmodule Boot.MixProject do
     def project do
         [
             app: :boot,
-            version: "1.12.0",
+            version: "1.13.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
@@ -51,12 +51,28 @@ defmodule Boot.MixProject do
     end
 
     # An umbrella sibling: `:hex` only while a package is built (HEX_BUILD, set
-    # by `mix package`), see "Why HEX_BUILD" in the umbrella README. 1.10: the
-    # first commons and cryptography with everything boot calls (Signing, Jws,
-    # the hex/base64 text functions).
+    # by `mix package`), see "Why HEX_BUILD" in the umbrella README. Hex refuses
+    # to package an umbrella dependency without `:hex`, and with `:hex` always on
+    # Hex resolves the sibling's own dependencies from the registry, so compiling
+    # inside this directory fails. mix.exs files cannot share code: every app with
+    # siblings has its own copy of this function.
+    #
+    # 1.10: the first commons and cryptography with everything boot calls (Signing,
+    # Jws, the hex/base64 text functions).
     defp sibling(app, hex_package) do
-        if System.get_env("HEX_BUILD") not in [nil, ""],
-            do: {app, "~> 1.10", in_umbrella: true, hex: hex_package},
-            else: {app, "~> 1.10", in_umbrella: true}
+        hex_build? = System.get_env("HEX_BUILD") not in [nil, ""]
+        packaging? = List.first(System.argv()) in ["hex.build", "hex.publish"]
+
+        cond do
+            hex_build? ->
+                {app, "~> 1.10", in_umbrella: true, hex: hex_package}
+
+            # No project yet: this app itself is packaged, it is not loaded as a dependency.
+            packaging? and Mix.Project.get() == nil ->
+                Mix.raise("Set HEX_BUILD=1, see \"Why HEX_BUILD\" in the umbrella README")
+
+            true ->
+                {app, "~> 1.10", in_umbrella: true}
+        end
     end
 end

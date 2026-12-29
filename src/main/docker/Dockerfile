@@ -59,7 +59,7 @@ ENV SETMY_INFO_LOG_LEVEL=info
 
 WORKDIR /var/opt/setmy.info/microservice
 
-# smi.server.port of example_service; the demo apps' ports are in config/config.exs.
+# smi.server.port of example_service.
 EXPOSE 8141/tcp
 
 USER microservice

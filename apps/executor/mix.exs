@@ -4,7 +4,7 @@ defmodule Executor.MixProject do
     def project do
         [
             app: :executor,
-            version: "1.12.0",
+            version: "1.13.0",
             build_path: "../../_build",
             config_path: "../../config/config.exs",
             deps_path: "../../deps",
@@ -41,7 +41,7 @@ defmodule Executor.MixProject do
     # Task, Collectable). In particular no `commons` - nothing in it is needed
     # here, and depending on it would pull yaml_elixir into every consumer.
     # sobelow is declared per app for the reason every other app declares it -
-    # see demo_module_a's mix.exs comment.
+    # see commons' mix.exs comment.
     defp deps do
         [
             # The umbrella's 4-space `mix format` plugin (apps/formatter): a build

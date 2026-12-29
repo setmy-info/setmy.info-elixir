@@ -8,9 +8,9 @@ defmodule SetmyInfo.Elixir.MixProject do
     alias SetmyInfo.Elixir.Lifecycle
 
     # The version of the RPMs (rpm/Makefile reads this line). `smi-new-version`
-    # sets it and the library apps' versions (their Hex packages) to the same
-    # value; the demo modules keep their own.
-    @version "1.12.0"
+    # sets it and the versions of all apps (their Hex packages) to the same
+    # value.
+    @version "1.13.0"
 
     @tiers [:integration, :e2e]
     @all_tiers_args ["--include", "integration", "--include", "e2e", "--no-start"]
@@ -50,8 +50,7 @@ defmodule SetmyInfo.Elixir.MixProject do
                 # MEDIUM. Response splitting via non-VCHAR bytes in
                 # cow_http_struct_hd:escape_string/2 - reachable only by building
                 # structured headers from request input with cow_http_struct_hd:item/1.
-                # The demo apps' SetmyInfo.DemoModule*.Web plugs serve a static page and
-                # build no headers from input; cowboy >= 2.16 also rejects CR/LF in
+                # The services build no headers from input; cowboy >= 2.16 also rejects CR/LF in
                 # outgoing header values by default.
                 "EEF-CVE-2026-43966",
                 # MEDIUM. Link header directive smuggling via cow_link:link/1. Nothing
@@ -232,19 +231,18 @@ defmodule SetmyInfo.Elixir.MixProject do
             # a reviewed false positive, its reason in a comment above it.
             sobelow: ["cmd mix sobelow --no-router --private --skip --exit medium"],
             # Build every app's Hex tarball, and publish them, with HEX_BUILD set for
-            # exactly these two runs and nothing else. The variable makes demo_module_c's
-            # and demo_module_d's `sibling/2` add the `:hex` option their siblings need to
+            # exactly these two runs and nothing else. The variable makes the
+            # `sibling/2` of every app add the `:hex` option its siblings need to
             # be packageable - which also makes Hex resolve those siblings' OWN deps from
             # the registry, so anything that COMPILES with it set (a plain `mix compile`, a
             # tier, `mix cmd` over the apps) fails. That is why it is not a CI-wide
             # environment variable: `mix cmd` runs each app as a subprocess, which inherits
             # what is set here, so the blast radius stays inside the alias.
             #
-            # `package` builds every app's tarball, so packaging of the demo apps stays
-            # tested. `package.publish` publishes only the real libraries (boot, commons,
-            # cryptography, executor, formatter, jwt): the demo apps
-            # exist to exercise the build and must not end up on hex.pm, where a published
-            # package cannot be deleted, only retired.
+            # `package` builds every app's tarball, the services' too. `package.publish`
+            # publishes only the real libraries (boot, commons, cryptography, executor,
+            # formatter, jwt): the services are run, not depended on, and must not end up on
+            # hex.pm, where a published package cannot be deleted, only retired.
             package: [&hex_build/1, "cmd mix hex.build"],
             "package.publish": [
                 &hex_build/1,
@@ -276,18 +274,30 @@ defmodule SetmyInfo.Elixir.MixProject do
 
     # The app name of every umbrella app is its directory name (apps/commons -> :commons),
     # also for the Hex-named sibling deps of HEX_BUILD, which compile into the same place.
+    # An app deleted from apps/ goes too: `make dist` packs everything that is in _build.
     defp clean_own_apps(_args) do
-        own_apps =
-            Path.join(__DIR__, "apps/*/mix.exs")
-            |> Path.wildcard()
-            |> Enum.map(&(&1 |> Path.dirname() |> Path.basename()))
+        own_apps = directory_names("apps/*")
+        dependencies = directory_names("deps/*")
+        compiled = directory_names("_build/*/lib/*")
+
+        # Without deps/ a deleted own app cannot be told from a third-party one.
+        deleted_apps = if dependencies == [], do: [], else: compiled -- (own_apps ++ dependencies)
+        cleaned_apps = own_apps ++ deleted_apps
 
         Path.join(__DIR__, "_build/*")
         |> Path.wildcard()
         |> Enum.flat_map(fn env ->
-            [Path.join(env, "consolidated") | Enum.map(own_apps, &Path.join([env, "lib", &1]))]
+            [Path.join(env, "consolidated") | Enum.map(cleaned_apps, &Path.join([env, "lib", &1]))]
         end)
         |> Enum.each(&File.rm_rf!/1)
+    end
+
+    defp directory_names(pattern) do
+        __DIR__
+        |> Path.join(pattern)
+        |> Path.wildcard()
+        |> Enum.map(&Path.basename/1)
+        |> Enum.uniq()
     end
 
     @tiers_with_tag %{"integration" => :integration, "e2e" => :e2e}
@@ -380,21 +390,17 @@ defmodule SetmyInfo.Elixir.MixProject do
     # One OTP release per deployable app, so a module is deployed on its own
     # rather than as part of one umbrella-wide artifact:
     #
-    #     MIX_ENV=live mix release demo_module_a
-    #     _build/live/rel/demo_module_a/bin/demo_module_a start
+    #     MIX_ENV=live mix release example_service
+    #     _build/live/rel/example_service/bin/example_service start
     #
     # `boot`, `commons`, `cryptography` and `executor` have no release of their
     # own on purpose - they are libraries, consumed as the Hex packages
     # `setmy_info_boot`, `setmy_info_commons`, `setmy_info_cryptography` and
     # `setmy_info_executor`, not run.
-    # This list also exists, necessarily inline, in config/config.exs (ports),
+    # This list also exists, necessarily inline, in config/config.exs (HTTP edge),
     # config/test.exs (serve: false) and config/runtime.exs (serve per release);
     # config files cannot read module attributes, so adding an app means all four.
     @deployable_apps [
-        :demo_module_a,
-        :demo_module_b,
-        :demo_module_c,
-        :demo_module_d,
         :example_service,
         :bpmn_service
     ]
@@ -422,8 +428,7 @@ defmodule SetmyInfo.Elixir.MixProject do
         Map.new(@deployable_apps, fn app ->
             {app,
              [
-                 # {:from_app, app}: the release takes the app's own version
-                 # (`smi-new-version` leaves the demo modules' versions alone).
+                 # {:from_app, app}: the release takes the app's own version.
                  version: {:from_app, app},
                  # Umbrella siblings this app depends on are started inside the release
                  # too (Mix insists: a :permanent app's deps cannot be merely :load).
@@ -474,9 +479,9 @@ defmodule SetmyInfo.Elixir.MixProject do
     defp release_bin(app),
         do: Path.join([Mix.Project.build_path(), "rel", to_string(app), "bin", to_string(app)])
 
-    # The port of `app`: from config/config.exs (the demo apps), or else asked from its
-    # running release (example_service, whose port is smi.server.port of its YAML, the
-    # profile and the environment). nil when neither knows it yet.
+    # The port of `app`: from config/, or else asked from its running release (a service's
+    # port is smi.server.port of its YAML, the profile and the environment). nil when neither
+    # knows it yet.
     defp release_port(app) do
         case Application.get_env(app, :port) do
             port when is_integer(port) -> port

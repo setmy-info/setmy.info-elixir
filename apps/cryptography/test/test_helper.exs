@@ -11,4 +11,5 @@ Code.require_file("support/envelope.exs", __DIR__)
 # (config/test.exs) - what Jenkins' junit step reads.
 ExUnit.configure(formatters: [JUnitFormatter, ExUnit.CLIFormatter])
 
-ExUnit.start(exclude: [:integration, :e2e])
+# The log of a passing test stays out of the output, a failing one shows it.
+ExUnit.start(exclude: [:integration, :e2e], capture_log: true)

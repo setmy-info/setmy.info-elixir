@@ -14,10 +14,6 @@ config :logger, :console,
 # A release of one app still serves it (config/runtime.exs).
 # App list: keep in sync with config/config.exs (see the note there).
 apps = [
-    :demo_module_a,
-    :demo_module_b,
-    :demo_module_c,
-    :demo_module_d,
     :example_service,
     :bpmn_service
 ]

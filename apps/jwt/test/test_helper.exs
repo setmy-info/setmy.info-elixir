@@ -7,4 +7,5 @@ SetmyInfo.Jwt.Data.register_services!()
 # Key files on disk are the integration tier (test/integration/).
 ExUnit.configure(formatters: [JUnitFormatter, ExUnit.CLIFormatter])
 
-ExUnit.start(exclude: [:integration, :e2e])
+# The log of a passing test stays out of the output, a failing one shows it.
+ExUnit.start(exclude: [:integration, :e2e], capture_log: true)
