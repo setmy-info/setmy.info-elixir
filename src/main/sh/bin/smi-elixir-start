@@ -12,6 +12,12 @@
 COMMAND=$(basename "$0")
 APP="${1:?Usage: ${COMMAND} <app>}"
 
+# The installed Elixir and Erlang first, so that this one runs and no older one on the PATH.
+# The folder of this script last: a systemd service has a short PATH without it, and
+# smi-lib-location is there.
+BIN_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+PATH="/opt/elixir/bin:/opt/erlang/bin:${PATH}:${BIN_DIR}"
+
 PROJECT="${COMMAND#smi-}"
 PROJECT="${PROJECT%-start}"
 VARIABLE="SMI_$(printf '%s' "${PROJECT}" | tr 'a-z-' 'A-Z_')"
@@ -19,8 +25,11 @@ eval "LIB_DIR=\"\${${VARIABLE}_LIB_DIR:-}\""
 eval "MODULES_DIR=\"\${${VARIABLE}_MODULES_DIR:-}\""
 LIB_DIR="${LIB_DIR:-$(smi-lib-location)/${PROJECT}}"
 
-# The installed Elixir and Erlang first, so that this one runs and no older one on the PATH.
-PATH="/opt/elixir/bin:/opt/erlang/bin:${PATH}"
+if [ ! -f "${LIB_DIR}/config/sys.config" ]; then
+    echo "${COMMAND}: no ${LIB_DIR}/config/sys.config, is ${PROJECT} installed there?" >&2
+    exit 1
+fi
+
 # The compiled apps, modules/<app>/ebin, on the code path.
 ERL_LIBS="${MODULES_DIR:-${LIB_DIR}/modules}"
 export PATH ERL_LIBS

@@ -53,7 +53,8 @@ defmodule SetmyInfo.Elixir.MixProject do
     defp docs do
         [
             main: "readme",
-            extras: ["README.md"],
+            # Every guide the README links to: a link to a file that is not here is broken in the docs.
+            extras: ["README.md", "docs/new-project.md", "docs/idea-setup.md", "docs/mcp.md"],
             source_url: "https://github.com/setmy-info/setmy.info-elixir"
         ]
     end
